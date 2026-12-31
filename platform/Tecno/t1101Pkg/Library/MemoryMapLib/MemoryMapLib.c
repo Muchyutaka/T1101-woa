@@ -228,7 +228,8 @@ gMemoryDescriptor[] = {
   {"AP Mixed",           0x1000C000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"PMIC Wrapper",       0x10026000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"EMI",                0x10219000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
-  {"UFSHCI",             0x11270000, 0x00002300, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  // DTB reg size is 0x2300; ArmMmuLib requires page-aligned mapping lengths.
+  {"UFSHCI",             0x11270000, 0x00003000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"MSDC-0",             0x11230000, 0x00010000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"MSDC-1",             0x11240000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"MSDC Top-0",         0x11F50000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
@@ -326,7 +327,18 @@ GetMemoryMap (
   OUT EFI_MEMORY_REGION_DESCRIPTOR **MemoryDescriptor,
   OUT UINT8                         *MemoryDescriptorCount)
 {
+  UINTN  Index;
+
   T1101ApplyRuntimeFramebuffer ();
+
+  // ArmMmuLib rejects mappings whose length is not 4 KiB aligned. DTB reg sizes
+  // such as UFSHCI's 0x2300 and runtime-derived framebuffer lengths may not be
+  // page multiples, so round every mapping length up. This does not change the
+  // start address used by drivers.
+  for (Index = 0; Index < ARRAY_SIZE (gMemoryDescriptor); Index++) {
+    gMemoryDescriptor[Index].Length =
+      (gMemoryDescriptor[Index].Length + 0xFFFULL) & ~0xFFFULL;
+  }
 
   // Pass Data
   *MemoryDescriptor      = gMemoryDescriptor;

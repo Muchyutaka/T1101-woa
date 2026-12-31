@@ -86,7 +86,8 @@ Possible outcomes to report:
 | Text/menu on screen, Power works | Success for this stage; send a photo |
 | Readable DEBUG text but no menu | GOP/BDS issue after early framebuffer console; photograph the last lines |
 | Backlight on, but text is diagonal/sheared/repeated | Stride mismatch; photograph the `T1101 FB ...` line so the raw pitch can be read |
-| Backlight on, garbled top-only shape | Framebuffer stride/alpha/address mismatch; this was the first observed failure and the next build adds pitch/alpha fixes plus on-screen register values |
+| Readable `Project Silicium` header, then `... not page aligned` / `Failed to Configure MMU` | A memory-map region length/address violates ArmMmuLib alignment; send the exact region start/length |
+| Backlight on, garbled top-only shape | Framebuffer stride/alpha/address mismatch; fixed in build `f2a892a` by using OVL pitch `0x44` |
 | Backlight/panel stays black, no text | Framebuffer base or DRAM layout assumption is wrong (LK may place the fb at runtime) |
 | Hangs immediately, no backlight | Very early failure (FD load / memory map / EL) |
 | Reboot loop | Same; stop after 3 attempts, no new evidence |

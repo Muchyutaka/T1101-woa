@@ -100,11 +100,18 @@ be assumed to live somewhere in DRAM at runtime. **[U]**
   strings: LK locates/allocates the framebuffer through its mblock mechanism at
   runtime. No fixed fb base, vram size or stride constant was found in the ROM
   or LK. [V] strings; address/size/stride [U]
-- **First RAM-boot observation (build `dcf6fe9`, SHA-256
-  `9d171c89…0c050c`):** backlight turned on and a small unrecognizable/garbled
-  shape appeared near the top, with most of the panel empty. [V user report]
-  This shows the backlight/DSI/scanout path is not completely dead, but does
-  not prove the selected address, stride or pixel format.
+- **RAM-boot observations:**
+  - Build `dcf6fe9` / SHA-256 `9d171c89…0c050c`: backlight turned on and a
+    small unrecognizable/garbled shape appeared near the top, with most of the
+    panel empty. [V user report]
+  - Build `f2a892a` / SHA-256 `0d9e0055…25cd4`: the stride/alpha fixes made
+    the DEBUG header readable (`Project Silicium for TECNO MegaPad 11`,
+    firmware build line). Boot then stopped at an MMU mapping error:
+    `UpdateRegionMapping RegionStart: 0x11270000 or RegionLength: 0x2300 are
+    not page aligned!` / `Failed to Configure MMU ... Invalid Parameter`.
+    [V user report] The DTB's UFSHCI `reg` size is `0x2300`; ArmMmuLib
+    requires page-aligned mapping lengths. The next build rounds every memory
+    region length up to 4 KiB (UFSHCI becomes `0x3000`).
 - **Stride / pitch is not in static ROM data.** MTK LK aligns the framebuffer
   width to `MTK_FB_ALIGNMENT = 32` pixels (1200 → 1216; expected byte pitch
   4864). [I from MTK LK/kernel sources; not read from this device]
