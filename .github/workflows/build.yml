@@ -1,0 +1,42 @@
+name: Build T1101 UEFI (untested)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost \
+            /opt/hostedtoolcache/go /usr/local/graalvm
+          df -h /
+
+      - name: Build UEFI boot image
+        run: bash scripts/build.sh DEBUG
+
+      - name: Check image size for the 64 MiB boot_a partition
+        run: |
+          size=$(stat -c %s out/Mu-t1101.img)
+          echo "Mu-t1101.img = $size bytes (limit 67108864)"
+          [ "$size" -le 67108864 ]
+
+      - name: Upload untested boot image
+        uses: actions/upload-artifact@v7
+        with:
+          name: t1101-uefi-untested
+          path: |
+            out/Mu-t1101.img
+            out/Mu-t1101.img.sha256
+          if-no-files-found: error
+          retention-days: 30

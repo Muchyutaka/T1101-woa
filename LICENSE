@@ -1,0 +1,20 @@
+BSD-2-Clause-Patent license applies to original files in this repository.
+Files copied or adapted from Project-Silicium/Mu-Silicium keep their original
+SPDX headers (BSD-2-Clause-Patent) and copyright notices.
+
+Copyright (c) 2026, T1101-woa contributors
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice,
+   this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+Subject to the terms and conditions of the BSD 2-Clause Patent License
+available at https://opensource.org/license/bsd-2-clause-patent, the patent
+rights granted herein shall be limited to those patent claims necessary to
+practice the licensed software and shall not extend to any combination of the
+licensed software with other software or hardware.

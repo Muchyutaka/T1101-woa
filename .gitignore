@@ -1,0 +1,6 @@
+work/
+out/
+*.img
+*.dtb
+*.log
+__pycache__/
