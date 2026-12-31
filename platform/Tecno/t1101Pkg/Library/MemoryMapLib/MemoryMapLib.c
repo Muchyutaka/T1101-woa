@@ -5,17 +5,46 @@
 // Tags: [V] verified from the T1101 stock ROM, [I] inferred / working
 // assumption, [U] unknown / unverified. Details: docs/hardware.md.
 //
-// Framebuffer discovery (this build):
-//   The static vendor_boot DTB /chosen atag,videolfb-* values are PLACEHOLDERS
-//   (panel name nt36672e, not a T1101 panel). LK allocates the real framebuffer
-//   at runtime via mblock and patches the live FDT before jumping. The arm64
-//   boot protocol passes that FDT in x0; PlatformAssemblyInitialize saves x0 to
-//   T1101_DTB_SCRATCH. We also try the vendor_boot header DTB load address
-//   0x47C80000. If a valid FDT is found, its real fb_base/vramSize override the
-//   static "Display Reserved" entry. Otherwise the placeholder entry is used.
+// Framebuffer discovery (this build), in order:
+//   0. OVL0_L0_ADDR (0x14005F40): the live framebuffer physical address LK
+//      programmed into the display hardware (same source as the MT6789
+//      U-Boot port). Pitch/SRC_SIZE give stride and height.
+//   1. The live LK-patched FDT passed in x0 (saved to T1101_DTB_SCRATCH),
+//      falling back to the vendor_boot header DTB address 0x47C80000.
+//   2. The static placeholder entry (0x7E605000) as last resort.
 
 #define T1101_DTB_SCRATCH   0x43F00000ULL
 #define T1101_DTB_FALLBACK  0x47C80000ULL
+
+//
+// MT6789 display OVL0 (from the stock DTB: disp_ovl0@14005000).
+// LK initializes OVL0 -> RDMA0 -> DSI0 and leaves the live framebuffer
+// physical address in the layer-0 address register. This is the same source
+// the MT6789 U-Boot port reads (drivers/video/mediatek/mtk_disp_g99.c).
+//
+#define T1101_OVL0_BASE        0x14005000ULL
+#define T1101_OVL0_L0_ADDR     0x0F40u
+#define T1101_OVL0_L0_PITCH    0x0034u
+#define T1101_OVL0_L0_SRC_SIZE 0x0038u
+
+STATIC
+UINT32
+T1101Mmio32 (
+  IN UINT64  Addr
+  )
+{
+  return *(volatile UINT32 *)(UINTN)Addr;
+}
+
+STATIC
+BOOLEAN
+T1101FbAddrPlausible (
+  IN UINT64  Addr
+  )
+{
+  // DRAM on this SoC starts at 0x40000000; LK mblock reserves below 4 GiB.
+  return (Addr >= 0x40000000ULL) && (Addr < 0x100000000ULL);
+}
 
 STATIC
 UINT32
@@ -219,19 +248,55 @@ T1101ApplyRuntimeFramebuffer (
   FbBase = 0;
   FbSize = 0;
 
-  // 1. FDT pointer saved from x0 at the very first instruction.
-  SavedDtb = T1101Read64 (T1101_DTB_SCRATCH);
-  if (!T1101FdtFramebuffer (SavedDtb, &FbBase, &FbSize)) {
-    // 2. Vendor boot header DTB load address (dtb_addr = 0x47C80000).
-    if (!T1101FdtFramebuffer (T1101_DTB_FALLBACK, &FbBase, &FbSize)) {
-      return;
+  // 0. Best source: the live OVL0 layer-0 address LK programmed into hardware.
+  {
+    UINT32  OvlAddr;
+    UINT32  Pitch;
+    UINT32  SrcSize;
+    UINT32  Width;
+    UINT32  Height;
+
+    OvlAddr = T1101Mmio32 (T1101_OVL0_BASE + T1101_OVL0_L0_ADDR);
+    if (T1101FbAddrPlausible (OvlAddr)) {
+      FbBase = OvlAddr;
+
+      Pitch   = T1101Mmio32 (T1101_OVL0_BASE + T1101_OVL0_L0_PITCH) & 0xFFFFu;
+      SrcSize = T1101Mmio32 (T1101_OVL0_BASE + T1101_OVL0_L0_SRC_SIZE);
+      Width   = SrcSize & 0xFFFFu;
+      Height  = (SrcSize >> 16) & 0xFFFFu;
+
+      // Pitch is in bytes per line. Prefer pitch * panel height for the
+      // mapped region length; otherwise leave FbSize 0 and use the table size.
+      if ((Pitch >= 1200 * 4) && (Pitch <= 1920 * 4) &&
+          (Height >= 480) && (Height <= 4096)) {
+        FbSize = (UINT64)Pitch * Height;
+      } else if ((Width >= 480) && (Width <= 4096) &&
+                 (Height >= 480) && (Height <= 4096)) {
+        FbSize = (UINT64)Width * Height * 4;
+      }
     }
+  }
+
+  // 1. FDT pointer saved from x0 at the very first instruction.
+  if (FbBase == 0) {
+    SavedDtb = T1101Read64 (T1101_DTB_SCRATCH);
+    if (T1101FdtFramebuffer (SavedDtb, &FbBase, &FbSize)) {
+      // ok
+    } else if (T1101FdtFramebuffer (T1101_DTB_FALLBACK, &FbBase, &FbSize)) {
+      // 2. Vendor boot header DTB load address (dtb_addr = 0x47C80000).
+    }
+  }
+
+  if (FbBase == 0) {
+    return;
   }
 
   for (Index = 0; Index < ARRAY_SIZE (gMemoryDescriptor); Index++) {
     if (T1101NameIs (gMemoryDescriptor[Index].Name, "Display Reserved")) {
       gMemoryDescriptor[Index].Address = FbBase;
-      gMemoryDescriptor[Index].Length  = FbSize;
+      if (FbSize != 0) {
+        gMemoryDescriptor[Index].Length  = FbSize;
+      }
       break;
     }
   }

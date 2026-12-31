@@ -105,12 +105,18 @@ be assumed to live somewhere in DRAM at runtime. **[U]**
   to `MTK_FB_ALIGNMENT = 32` pixels, so this build sets
   `PixelsPerScanLine = ALIGN(1200, 32) = 1216` px (4864 B) — **[I] inferred**,
   needs on-device confirmation.
-- **Runtime discovery in this build:** LK patches the live FDT `/chosen` before
-  jumping (arm64 boot protocol passes it in x0). `PlatformHelper.S` saves x0 to
-  scratch `0x43F00000`; `MemoryMapLib` parses that FDT (falling back to the
-  vendor_boot header DTB address `0x47C80000`) and overrides the Display
-  Reserved region with the real `atag,videolfb-fb_base_*` / `vramSize`. If no
-  valid FDT is found it falls back to the placeholder `0x7E605000` values.
+- **Runtime discovery in this build:** the UEFI reads the live framebuffer
+  address from **`OVL0_L0_ADDR` (`0x14005F40`)** — the register LK programmed
+  (the MT6789/G99 U-Boot port uses the same source) — plus `OVL0_L0_PITCH`
+  (`0x14005034`, byte stride) and `OVL0_L0_SRC_SIZE` (`0x14005038`,
+  `height<<16 | width`). If that is invalid it parses the live LK-patched FDT
+  (`x0` saved to scratch `0x43F00000`, fallback DTB `0x47C80000`) for
+  `atag,videolfb-fb_base_*` / `vramSize`; the static `0x7E605000` entry is only
+  a last-resort fallback. `SimpleFbDxe` derives `PixelsPerScanLine` from the
+  OVL pitch register (fallback `ALIGN(1200,32)=1216`).
+- Online specs (TECNO/GSMArena/Carisinyal): 8 GB LPDDR4X, **UFS 2.2**
+  (128/256 GB), microSD slot, 1200×1920 IPS 90 Hz, 8000 mAh — consistent with
+  the DTB/UFS-node evidence. [V for UFS node; online specs secondary]
 - LK panel drivers found in `lk.img`: `jd9366ts_fhd_dsi_vdo_dj_hjc_90hz_x1101_lcm_drv`
   and `icnl9951r_fhd_dsi_vdo_hjr_hkc_90hz_x1101_lcm_drv`. [V]
 

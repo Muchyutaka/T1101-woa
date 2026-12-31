@@ -143,10 +143,17 @@ SetModeDetails (VOID)
   mFrameBuffer.Mode->Info->Version              = 0;
   mFrameBuffer.Mode->Info->HorizontalResolution = FB_WIDTH;
   mFrameBuffer.Mode->Info->VerticalResolution   = FB_HEIGHT;
-  // T1101: MediaTek LK aligns the framebuffer stride to MTK_FB_ALIGNMENT = 32
-  // pixels (1200 -> 1216). The raw panel width is 1200; the scanline stride is
-  // not 1200. This is inferred from the MTK LK display handoff (marked [I]).
-  mFrameBuffer.Mode->Info->PixelsPerScanLine    = (FB_WIDTH + 31) & ~31;
+  // T1101: read the live OVL0 layer-0 pitch LK programmed (bytes per line).
+  // MTK OVL_L0_PITCH low 16 bits hold the byte pitch; fall back to the
+  // 32-pixel MTK_FB_ALIGNMENT stride (1200 -> 1216 px) if unreadable.
+  {
+    UINT32  PitchBytes = *(volatile UINT32 *)(UINTN)(0x14005000ULL + 0x034) & 0xFFFFu;
+    if ((PitchBytes >= FB_WIDTH * 4) && (PitchBytes <= FB_WIDTH * 8)) {
+      mFrameBuffer.Mode->Info->PixelsPerScanLine = PitchBytes / 4;
+    } else {
+      mFrameBuffer.Mode->Info->PixelsPerScanLine = (FB_WIDTH + 31) & ~31;
+    }
+  }
 
   // Set Pixel Format
   switch (FB_COLOR_DEPTH) {
