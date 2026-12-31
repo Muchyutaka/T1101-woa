@@ -73,7 +73,8 @@ Expected on success (this is a Mu-Silicium DEBUG build):
    `Project Silicium for TECNO MegaPad 11` and `T1101 FB region: ...`, followed
    by the UEFI boot manager / setup menu at 1200×1920. The DEBUG text is drawn
    directly to the framebuffer; the `T1101 FB ...` line reports the live OVL
-   address/pitch values.
+   address/pitch values. The DEBUG build is slow and inserts a delay on each
+   newline; leave it connected for up to two minutes before forcing a reboot.
 2. Power button should act as ENTER (MT6366 PMIC power key, verified in the
    stock DTB). Volume up and volume down are disabled: their key codes are not
    known from the stock DTB (see `docs/hardware.md`).
