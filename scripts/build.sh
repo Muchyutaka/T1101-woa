@@ -33,7 +33,7 @@ if [ -r /etc/debian_version ]; then
     sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
       git ca-certificates curl python3 python3-venv python3-pip \
       build-essential uuid-dev nasm lld clang llvm binutils-aarch64-linux-gnu \
-      gcc-aarch64-linux-gnu iasl device-tree-compiler gettext
+      gcc-aarch64-linux-gnu iasl device-tree-compiler gettext mono-devel
   fi
 fi
 for tool in git python3 clang make; do
