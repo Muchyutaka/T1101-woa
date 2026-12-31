@@ -215,8 +215,9 @@ gMemoryDescriptor[] = {
   {"Display Reserved",   0x7E605000, 0x01BE0000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_THROUGH},
   // x0 (live FDT pointer) saved by PlatformAssemblyInitialize.
   {"T1101 DTB Scratch",  0x43F00000, 0x00010000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
-  // Vendor boot DTB load address region (dtb_addr 0x47C80000).
-  {"LK DTB",             0x47C00000, 0x00100000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  // Vendor boot DTB load address region (dtb_addr 0x47C80000). This is DRAM,
+  // not an MMIO device: reserve it so the RAM manager does not reuse it.
+  {"LK DTB",             0x47C00000, 0x00100000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
 
   // Register Regions
   {"GIC Distributor",    0x0C000000, 0x00040000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
