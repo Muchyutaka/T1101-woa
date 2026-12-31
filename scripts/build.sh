@@ -77,8 +77,14 @@ cp "$ROOT/Resources/Configs/t1101.toml" "$MU/Resources/Configs/t1101.toml"
 # 4b. Override upstream files with T1101-specific versions.
 cp "$ROOT/platform/Tecno/t1101Pkg/overrides/SimpleFb.c" \
    "$MU/Silicon/Silicium/SiliciumPkg/Drivers/SimpleFbDxe/SimpleFb.c"
+cp "$ROOT/platform/Tecno/t1101Pkg/overrides/FrameBufferSerialPortLib.c" \
+   "$MU/Silicon/Silicium/SiliciumPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.c"
 cp "$ROOT/platform/Tecno/t1101Pkg/overrides/PlatformHelper.S" \
    "$MU/Silicon/MediaTek/MT6789Pkg/Library/PlatformSecLib/AArch64/PlatformHelper.S"
+
+grep -q "T1101GetFrameBufferStride" \
+  "$MU/Silicon/Silicium/SiliciumPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.c" \
+  || { echo "FrameBufferSerial override was not applied" >&2; exit 1; }
 
 # 5. Build.
 log "building Mu-t1101.img ($TARGET)"

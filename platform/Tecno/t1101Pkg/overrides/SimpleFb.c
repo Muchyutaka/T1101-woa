@@ -144,10 +144,11 @@ SetModeDetails (VOID)
   mFrameBuffer.Mode->Info->HorizontalResolution = FB_WIDTH;
   mFrameBuffer.Mode->Info->VerticalResolution   = FB_HEIGHT;
   // T1101: read the live OVL0 layer-0 pitch LK programmed (bytes per line).
-  // MTK OVL_L0_PITCH low 16 bits hold the byte pitch; fall back to the
-  // 32-pixel MTK_FB_ALIGNMENT stride (1200 -> 1216 px) if unreadable.
+  // The pitch register is OVL0 + 0x044; 0x034 is OVL_L0_SRCKEY. Low 16 bits
+  // hold the byte pitch. Fall back to the 32-pixel MTK_FB_ALIGNMENT stride
+  // (1200 -> 1216 px) if unreadable.
   {
-    UINT32  PitchBytes = *(volatile UINT32 *)(UINTN)(0x14005000ULL + 0x034) & 0xFFFFu;
+    UINT32  PitchBytes = *(volatile UINT32 *)(UINTN)(0x14005000ULL + 0x044) & 0xFFFFu;
     if ((PitchBytes >= FB_WIDTH * 4) && (PitchBytes <= FB_WIDTH * 8)) {
       mFrameBuffer.Mode->Info->PixelsPerScanLine = PitchBytes / 4;
     } else {
@@ -183,6 +184,26 @@ SetModeDetails (VOID)
   }
 
   return EFI_SUCCESS;
+}
+
+STATIC
+VOID
+T1101ForceOpaqueOvlLayer (
+  VOID
+  )
+{
+  volatile UINT32  *OvlL0Con;
+  UINT32            Value;
+
+  // OVL0_L0_CON is OVL0 + 0x030. MediaTek's OVL_CON bit 8 is AEN (per-pixel
+  // alpha enable); bits 7:0 are constant alpha. LK leaves AEN set. EDK's GOP
+  // pixels use the fourth byte as reserved, not alpha, so clear AEN and keep
+  // constant alpha 0xFF. This is a display-controller register write only;
+  // nothing is written to storage.
+  OvlL0Con = (volatile UINT32 *)(UINTN)(0x14005000ULL + 0x030);
+  Value    = *OvlL0Con;
+  Value    = (Value & ~(UINT32)(1u << 8)) | 0xFFu;
+  *OvlL0Con = Value;
 }
 
 STATIC
@@ -240,7 +261,10 @@ SimpleFbEntry (
   IN EFI_HANDLE        ImageHandle,
   IN EFI_SYSTEM_TABLE *SystemTable)
 {
-  EFI_STATUS Status;
+  EFI_STATUS  Status;
+  UINT32      OvlAddr;
+  UINT32      OvlPitch;
+  UINT32      OvlSrcSize;
 
   // Locate Frame Buffer Memory Region
   Status = LocateMemoryRegionByName ("Display Reserved", &mFbRegion);
@@ -251,6 +275,20 @@ SimpleFbEntry (
       return Status;
     }
   }
+
+  OvlAddr    = *(volatile UINT32 *)(UINTN)(0x14005000ULL + 0x0F40);
+  OvlPitch   = *(volatile UINT32 *)(UINTN)(0x14005000ULL + 0x0044);
+  OvlSrcSize = *(volatile UINT32 *)(UINTN)(0x14005000ULL + 0x0038);
+  DEBUG ((EFI_D_WARN,
+    "T1101 FB region: base=%p len=0x%x; OVL addr=0x%x pitch=0x%x srcsize=0x%x\n",
+    (VOID *)(UINTN)mFbRegion.Address,
+    (UINT32)mFbRegion.Length,
+    OvlAddr,
+    OvlPitch,
+    OvlSrcSize));
+
+  // Make the LK-configured OVL layer opaque for GOP/EDK pixels.
+  T1101ForceOpaqueOvlLayer ();
 
   // Verify Frame Buffer Resolution
   if (FB_WIDTH < 640 || FB_HEIGHT < 475) {
@@ -271,6 +309,13 @@ SimpleFbEntry (
   if (EFI_ERROR (Status)) {
     goto cleanup;
   }
+
+  DEBUG ((EFI_D_WARN,
+    "T1101 GOP: %ux%u, PixelsPerScanLine=%u, FrameBufferSize=0x%x\n",
+    FB_WIDTH,
+    FB_HEIGHT,
+    mFrameBuffer.Mode->Info->PixelsPerScanLine,
+    (UINT32)mFrameBuffer.Mode->FrameBufferSize));
 
   // Create Frame Buffer Config
   Status = CreateConfig ();

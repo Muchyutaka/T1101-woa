@@ -8,10 +8,16 @@
 // Framebuffer discovery (this build), in order:
 //   0. OVL0_L0_ADDR (0x14005F40): the live framebuffer physical address LK
 //      programmed into the display hardware (same source as the MT6789
-//      U-Boot port). Pitch/SRC_SIZE give stride and height.
+//      U-Boot/diagnostic ports). RDMA0_MEM_ADDR (0x1400702C) is a fallback.
+//      OVL0_L0_PITCH is at 0x14005044 (NOT 0x34, which is SRCKEY);
+//      SRC_SIZE is at 0x14005038.
 //   1. The live LK-patched FDT passed in x0 (saved to T1101_DTB_SCRATCH),
 //      falling back to the vendor_boot header DTB address 0x47C80000.
 //   2. The static placeholder entry (0x7E605000) as last resort.
+//
+// The DEBUG on-screen log uses FrameBufferSerialPortLib, which upstream
+// hardcodes width*4 as its stride. The T1101 override reads the same OVL
+// pitch register because LK aligns 1200 px to 1216 px (4864 bytes).
 
 #define T1101_DTB_SCRATCH   0x43F00000ULL
 #define T1101_DTB_FALLBACK  0x47C80000ULL
@@ -24,8 +30,10 @@
 //
 #define T1101_OVL0_BASE        0x14005000ULL
 #define T1101_OVL0_L0_ADDR     0x0F40u
-#define T1101_OVL0_L0_PITCH    0x0034u
+#define T1101_OVL0_L0_PITCH    0x0044u
 #define T1101_OVL0_L0_SRC_SIZE 0x0038u
+#define T1101_RDMA0_BASE       0x14007000ULL
+#define T1101_RDMA0_MEM_ADDR   0x002Cu
 
 STATIC
 UINT32
@@ -225,7 +233,8 @@ gMemoryDescriptor[] = {
   {"MSDC-1",             0x11240000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"MSDC Top-0",         0x11F50000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
   {"MSDC Top-1",         0x11EF0000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
-  {"Display OVL",        0x14005000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE}
+  {"Display OVL",        0x14005000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
+  {"Display RDMA0",      0x14007000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE}
 };
 
 STATIC
@@ -249,24 +258,32 @@ T1101ApplyRuntimeFramebuffer (
   FbSize = 0;
 
   // 0. Best source: the live OVL0 layer-0 address LK programmed into hardware.
+  //    RDMA0_MEM_ADDR is a secondary source if OVL0 does not hold a valid PA.
   {
     UINT32  OvlAddr;
+    UINT32  RdmaAddr;
     UINT32  Pitch;
     UINT32  SrcSize;
     UINT32  Width;
     UINT32  Height;
 
-    OvlAddr = T1101Mmio32 (T1101_OVL0_BASE + T1101_OVL0_L0_ADDR);
+    OvlAddr  = T1101Mmio32 (T1101_OVL0_BASE + T1101_OVL0_L0_ADDR);
+    RdmaAddr = T1101Mmio32 (T1101_RDMA0_BASE + T1101_RDMA0_MEM_ADDR);
+
     if (T1101FbAddrPlausible (OvlAddr)) {
       FbBase = OvlAddr;
+    } else if (T1101FbAddrPlausible (RdmaAddr)) {
+      FbBase = RdmaAddr;
+    }
 
+    if (FbBase != 0) {
       Pitch   = T1101Mmio32 (T1101_OVL0_BASE + T1101_OVL0_L0_PITCH) & 0xFFFFu;
       SrcSize = T1101Mmio32 (T1101_OVL0_BASE + T1101_OVL0_L0_SRC_SIZE);
       Width   = SrcSize & 0xFFFFu;
       Height  = (SrcSize >> 16) & 0xFFFFu;
 
       // Pitch is in bytes per line. Prefer pitch * panel height for the
-      // mapped region length; otherwise leave FbSize 0 and use the table size.
+      // mapped region length; otherwise use source width/height * 4.
       if ((Pitch >= 1200 * 4) && (Pitch <= 1920 * 4) &&
           (Height >= 480) && (Height <= 4096)) {
         FbSize = (UINT64)Pitch * Height;

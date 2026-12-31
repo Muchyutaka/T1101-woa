@@ -69,9 +69,11 @@ exact error. Do not fall back to `fastboot flash boot_a` for this test.
 
 Expected on success (this is a Mu-Silicium DEBUG build):
 
-1. Black screen briefly, then Mu-Silicium boot text (DEBUG serial output is
-   drawn on the framebuffer) and the UEFI boot manager / setup menu, drawn at
-   1200×1920.
+1. Black screen briefly, then readable Mu-Silicium DEBUG text starting with
+   `Project Silicium for TECNO MegaPad 11` and `T1101 FB region: ...`, followed
+   by the UEFI boot manager / setup menu at 1200×1920. The DEBUG text is drawn
+   directly to the framebuffer; the `T1101 FB ...` line reports the live OVL
+   address/pitch values.
 2. Power button should act as ENTER (MT6366 PMIC power key, verified in the
    stock DTB). Volume up and volume down are disabled: their key codes are not
    known from the stock DTB (see `docs/hardware.md`).
@@ -82,7 +84,10 @@ Possible outcomes to report:
 | What you see | Meaning |
 |---|---|
 | Text/menu on screen, Power works | Success for this stage; send a photo |
-| Backlight/panel stays black, no text | Framebuffer base/size/stride or DRAM layout assumption is wrong (all unverified; LK may place the fb at runtime) |
+| Readable DEBUG text but no menu | GOP/BDS issue after early framebuffer console; photograph the last lines |
+| Backlight on, but text is diagonal/sheared/repeated | Stride mismatch; photograph the `T1101 FB ...` line so the raw pitch can be read |
+| Backlight on, garbled top-only shape | Framebuffer stride/alpha/address mismatch; this was the first observed failure and the next build adds pitch/alpha fixes plus on-screen register values |
+| Backlight/panel stays black, no text | Framebuffer base or DRAM layout assumption is wrong (LK may place the fb at runtime) |
 | Hangs immediately, no backlight | Very early failure (FD load / memory map / EL) |
 | Reboot loop | Same; stop after 3 attempts, no new evidence |
 
@@ -121,9 +126,11 @@ document it separately with that warning.
 
 ## 7. Unknowns this test is checking
 
-- Framebuffer base, vram size and stride: `0x7E605000` / `0x01BE0000` come from
-  a stock DTB whose panel name is a placeholder; stride is not proven to be
-  1200 px. LK locates the framebuffer at runtime through its mblock mechanism.
+- Framebuffer base, vram size and stride: the static DTB values
+  `0x7E605000` / `0x01BE0000` are placeholder data. Current builds read the
+  live OVL/RDMA registers and FDT, but those runtime values have not yet been
+  confirmed from a readable screen. The expected aligned stride is 1216 px /
+  4864 B; the raw `T1101 FB ...` line will verify it.
 - DRAM/TEE layout: the low 64 MiB UEFI heap has no overlap with any address
   named in the stock DTB, but TEE/BL31 carveouts are not listed in the DTB.
 - Actual exception level (EL1/EL2) and whether GenieZone blocks SMP later.

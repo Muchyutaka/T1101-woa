@@ -100,20 +100,42 @@ be assumed to live somewhere in DRAM at runtime. **[U]**
   strings: LK locates/allocates the framebuffer through its mblock mechanism at
   runtime. No fixed fb base, vram size or stride constant was found in the ROM
   or LK. [V] strings; address/size/stride [U]
+- **First RAM-boot observation (build `dcf6fe9`, SHA-256
+  `9d171c89…0c050c`):** backlight turned on and a small unrecognizable/garbled
+  shape appeared near the top, with most of the panel empty. [V user report]
+  This shows the backlight/DSI/scanout path is not completely dead, but does
+  not prove the selected address, stride or pixel format.
 - **Stride / pitch is not in static ROM data.** MTK LK aligns the framebuffer
-  stride to `MTK_FB_ALIGNMENT = 32` pixels (1200 → 1216). This build reads the
-  live byte pitch from `OVL0_L0_PITCH` (`0x14005034`) and converts it to pixels;
-  if that read is implausible it falls back to `ALIGN(1200,32) = 1216` px
-  (4864 B). **[I]** until confirmed on screen.
+  width to `MTK_FB_ALIGNMENT = 32` pixels (1200 → 1216; expected byte pitch
+  4864). [I from MTK LK/kernel sources; not read from this device]
+- **Correct OVL pitch register is `0x14005044` (`OVL0 + 0x044`).** Upstream
+  Linux, MediaTek's MT6789 kernel and the MT6768 `fbdiag` code all define
+  `OVL_L0_PITCH = 0x044`; `0x034` is `OVL_L0_SRCKEY`. The community
+  `mtk_disp_g99.c` U-Boot file that used `0x034` has the wrong pitch offset.
+  [V source cross-check]
+- **Likely cause of the garbled top shape:** the DEBUG build's on-screen log is
+  drawn by `FrameBufferSerialPortLib`, whose upstream `FB_STRIDE` is hardcoded
+  to `FB_WIDTH * FB_BPP = 4800` bytes. If LK's real pitch is 4864 bytes, each
+  font row is placed 64 bytes (16 px) from the hardware scanout position; the
+  error accumulates through each 24-pixel-tall character, turning text into
+  unrecognizable shapes near the top. The T1101 override now reads
+  `OVL0_L0_PITCH` and uses that stride for the debug log; `SimpleFbDxe` uses the
+  same register for GOP `PixelsPerScanLine`, with 1216 px as fallback. [I root
+  cause; pending on-screen confirmation]
+- **Per-pixel alpha:** MTK OVL layer 0 has AEN (per-pixel alpha) enabled by LK
+  in the community diagnostic. EDK GOP pixels treat the fourth byte as reserved,
+  so `SimpleFbDxe` clears `OVL0_L0_CON` (`0x14005030`) bit 8 and sets constant
+  alpha `0xFF`; the framebuffer debug text also uses opaque black cell
+  backgrounds. [I from MTK OVL register documentation/community diagnostic]
 - **Runtime discovery in this build:** the UEFI reads the live framebuffer
-  address from **`OVL0_L0_ADDR` (`0x14005F40`)** — the register LK programmed
-  (the MT6789/G99 U-Boot port uses the same source) — plus `OVL0_L0_PITCH`
-  (`0x14005034`, byte stride) and `OVL0_L0_SRC_SIZE` (`0x14005038`,
-  `height<<16 | width`). If that is invalid it parses the live LK-patched FDT
-  (`x0` saved to scratch `0x43F00000`, fallback DTB `0x47C80000`) for
-  `atag,videolfb-fb_base_*` / `vramSize`; the static `0x7E605000` entry is only
-  a last-resort fallback. `SimpleFbDxe` derives `PixelsPerScanLine` from the
-  OVL pitch register (fallback `ALIGN(1200,32)=1216`).
+  address from **`OVL0_L0_ADDR` (`0x14005F40`)** — the register LK programmed —
+  with `RDMA0_MEM_ADDR` (`0x1400702C`) as a secondary source, plus
+  `OVL0_L0_PITCH` (`0x14005044`, byte stride) and `OVL0_L0_SRC_SIZE`
+  (`0x14005038`, `height<<16 | width`). If those are invalid it parses the live
+  LK-patched FDT (`x0` saved to scratch `0x43F00000`, fallback DTB
+  `0x47C80000`) for `atag,videolfb-fb_base_*` / `vramSize`; the static
+  `0x7E605000` entry is only a last-resort fallback. `SimpleFbDxe` prints the
+  selected region and raw OVL registers to the on-screen DEBUG log.
 - Online specs (TECNO/GSMArena/Carisinyal): 8 GB LPDDR4X, **UFS 2.2**
   (128/256 GB), microSD slot, 1200×1920 IPS 90 Hz, 8000 mAh — consistent with
   the DTB/UFS-node evidence. [V for UFS node; online specs secondary]
