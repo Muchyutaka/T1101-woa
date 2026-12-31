@@ -11,8 +11,10 @@ Every claim is tagged:
 Sources: stock package `Tecno-MegaPad-11-T1101-27.zip`
 (SHA-256 `b6036b918296e308d842110c3aaf0df414cd628b172084079c66826209852c2b`),
 its `MT6789_Android_scatter.txt`, `version.csv`, `boot.img`, `vendor_boot.img`,
-`vendor_boot-debug.img`, `dtbo.img`, `lk.img`, and the community device tree
-[Muchyutaka/android_device_tecno_T1101](https://github.com/Muchyutaka/android_device_tecno_T1101).
+`vendor_boot-debug.img`, `dtbo.img`, `lk.img`, plus the device owner's
+[Muchyutaka/android_device_tecno_T1101](https://github.com/Muchyutaka/android_device_tecno_T1101)
+device-tree/recovery notes. That repo is a secondary source generated from or
+based on the same device, not independent hardware verification.
 
 ## Identity / build
 

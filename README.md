@@ -63,6 +63,8 @@ docs/first-boot.md            backup, RAM test, rollback, what to send back
   [SAN_UEFI_Utility](https://github.com/ahsanihlwn/SAN_UEFI_Utility),
   [SAN_Device_Itel_P13001L](https://github.com/ahsanihlwn/SAN_Device_Itel_P13001L)
   (same-chip reference board, later stages).
-- **[Muchyutaka](https://github.com/Muchyutaka)** — T1101 device/recovery
-  trees; **Fluffycakes212** — Morpheus (partition naming/safety reference).
+- **Fluffycakes212** — Morpheus (partition naming/safety reference).
+- T1101 device/recovery notes under the repository owner's
+  [`Muchyutaka/android_device_tecno_T1101`](https://github.com/Muchyutaka/android_device_tecno_T1101)
+  are used as secondary source material; the primary source is the stock ROM.
 - This repo's own scripts/docs: BSD-2-Clause-Patent (see `LICENSE`).
