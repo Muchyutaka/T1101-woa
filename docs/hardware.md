@@ -100,9 +100,17 @@ be assumed to live somewhere in DRAM at runtime. **[U]**
   strings: LK locates/allocates the framebuffer through its mblock mechanism at
   runtime. No fixed fb base, vram size or stride constant was found in the ROM
   or LK. [V] strings; address/size/stride [U]
-- **Stride / pitch is unknown.** Nothing in the ROM gives it; it is not proven
-  to equal 1200 px or 4800 B. `SimpleFbDxe` currently sets
-  `PixelsPerScanLine = FB_WIDTH` (1200) — [U], needs on-device verification.
+- **Stride / pitch is unknown.** Nothing in the ROM gives the live stride; it is
+  not proven to equal 1200 px or 4800 B. MTK LK aligns the framebuffer stride
+  to `MTK_FB_ALIGNMENT = 32` pixels, so this build sets
+  `PixelsPerScanLine = ALIGN(1200, 32) = 1216` px (4864 B) — **[I] inferred**,
+  needs on-device confirmation.
+- **Runtime discovery in this build:** LK patches the live FDT `/chosen` before
+  jumping (arm64 boot protocol passes it in x0). `PlatformHelper.S` saves x0 to
+  scratch `0x43F00000`; `MemoryMapLib` parses that FDT (falling back to the
+  vendor_boot header DTB address `0x47C80000`) and overrides the Display
+  Reserved region with the real `atag,videolfb-fb_base_*` / `vramSize`. If no
+  valid FDT is found it falls back to the placeholder `0x7E605000` values.
 - LK panel drivers found in `lk.img`: `jd9366ts_fhd_dsi_vdo_dj_hjc_90hz_x1101_lcm_drv`
   and `icnl9951r_fhd_dsi_vdo_hjr_hkc_90hz_x1101_lcm_drv`. [V]
 

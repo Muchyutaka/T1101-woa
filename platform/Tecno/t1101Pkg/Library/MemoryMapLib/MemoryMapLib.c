@@ -2,33 +2,167 @@
 
 // T1101 memory map for the first UEFI boot.
 //
-// Tags: [V] = verified from the T1101 stock ROM, [I] = inferred / working
-// assumption, [U] = unknown / unverified. Details: docs/hardware.md.
+// Tags: [V] verified from the T1101 stock ROM, [I] inferred / working
+// assumption, [U] unknown / unverified. Details: docs/hardware.md.
 //
-// Findings from the stock ROM used here:
-//   * [V] Stock DTB /memory: base 0x40000000, size 0x40000000 (1 GiB placeholder;
-//         real DRAM size is not stated by the DTB).
-//   * [V] Stock DTB /reserved-memory has one child, ssmr-reserved-cma_memory
-//         (shared-dma-pool, size 0x10000000, alignment 0x1000000) with NO reg
-//         address. No TEE/BL31/GenieZone carveout addresses exist in the DTB.
-//   * [U] Framebuffer: the stock DTB /chosen atag,videolfb values
-//         (fb_base 0x7E605000, vramSize 0x01BE0000) come with a placeholder
-//         panel name nt36672e_... that is not a T1101 panel (T1101 panels are
-//         jd9366ts / icnl9951r). The same values appear in vendor_boot-debug.
-//         LK has "vm_framebuffer" / "fb_mblock query failed" / "mt_get_tempfb_addr"
-//         strings, so LK locates/allocates the framebuffer at runtime; no fixed
-//         address, size or stride could be proven from the ROM. The entry below
-//         keeps the stock DTB value only so SimpleFbDxe has a region; treat the
-//         base, size and the 1200-pixel stride as UNVERIFIED.
-//   * [I] "UEFI FD", "UEFI Stack", "DXE Heap": low-DRAM layout (0x40000000 FD,
-//         0x40200000 stack, 0x40280000 heap, 60 MiB) taken from the reference
-//         MT6789 Mu-Silicium platform; it does not overlap any address named in
-//         the stock DTB, but unknown TEE/BL31 carveouts could still collide.
-//   * [V] MMIO ranges below come from the stock vendor_boot.dtb nodes.
-//   * T1101 storage is UFS (/soc/ufshci@11270000); no storage driver is built
-//     into this image, only the UFSHCI MMIO range is described.
+// Framebuffer discovery (this build):
+//   The static vendor_boot DTB /chosen atag,videolfb-* values are PLACEHOLDERS
+//   (panel name nt36672e, not a T1101 panel). LK allocates the real framebuffer
+//   at runtime via mblock and patches the live FDT before jumping. The arm64
+//   boot protocol passes that FDT in x0; PlatformAssemblyInitialize saves x0 to
+//   T1101_DTB_SCRATCH. We also try the vendor_boot header DTB load address
+//   0x47C80000. If a valid FDT is found, its real fb_base/vramSize override the
+//   static "Display Reserved" entry. Otherwise the placeholder entry is used.
+
+#define T1101_DTB_SCRATCH   0x43F00000ULL
+#define T1101_DTB_FALLBACK  0x47C80000ULL
+
+STATIC
+UINT32
+T1101Be32 (
+  IN CONST UINT8  *P
+  )
+{
+  return ((UINT32)P[0] << 24) | ((UINT32)P[1] << 16) |
+         ((UINT32)P[2] << 8)  |  (UINT32)P[3];
+}
+
+STATIC
+UINT64
+T1101Read64 (
+  IN UINT64  Addr
+  )
+{
+  return *(volatile UINT64 *)(UINTN)Addr;
+}
+
+STATIC
+BOOLEAN
+T1101NameIs (
+  IN CONST CHAR8  *Name,
+  IN CONST CHAR8  *Wanted
+  )
+{
+  while (*Wanted != 0) {
+    if (*Name != *Wanted) {
+      return FALSE;
+    }
+    Name++;
+    Wanted++;
+  }
+  return *Name == 0;
+}
+
 //
-// NO_XIAOMI_VALUES: none of stone's display/TEE/SCP/SSPM carveouts are copied.
+// Minimal FDT /chosen property scan. Reads the unique atag,videolfb-*
+// properties without needing libfdt. Returns TRUE if a framebuffer was found.
+//
+STATIC
+BOOLEAN
+T1101FdtFramebuffer (
+  IN  UINT64  FdtAddr,
+  OUT UINT64  *FbBase,
+  OUT UINT64  *FbSize
+  )
+{
+  CONST UINT8  *Fdt;
+  UINT32        TotalSize;
+  UINT32        OffStruct;
+  UINT32        OffStrings;
+  CONST UINT8  *Strings;
+  UINT32        P;
+  UINT64        Base;
+  UINT64        Size;
+
+  if (FdtAddr == 0) {
+    return FALSE;
+  }
+
+  Fdt = (CONST UINT8 *)(UINTN)FdtAddr;
+  if (T1101Be32 (Fdt) != 0xD00DFEED) {
+    return FALSE;
+  }
+
+  TotalSize  = T1101Be32 (Fdt + 4);
+  OffStruct  = T1101Be32 (Fdt + 8);
+  OffStrings = T1101Be32 (Fdt + 12);
+  if ((TotalSize < 40) || (TotalSize > 0x400000) ||
+      (OffStruct >= TotalSize) || (OffStrings >= TotalSize)) {
+    return FALSE;
+  }
+
+  Strings = Fdt + OffStrings;
+  Base    = 0;
+  Size    = 0;
+  P       = OffStruct;
+
+  while ((P + 4) <= TotalSize) {
+    UINT32  Token;
+
+    Token = T1101Be32 (Fdt + P);
+    P += 4;
+
+    if (Token == 1) {
+      // BEGIN_NODE: skip the null-terminated, 4-byte-padded node name.
+      while ((P < TotalSize) && (Fdt[P] != 0)) {
+        P++;
+      }
+      P++;
+      P = (P + 3) & ~3u;
+    } else if (Token == 2) {
+      // END_NODE: continue; properties are globally unique enough here.
+      continue;
+    } else if (Token == 3) {
+      UINT32        Len;
+      UINT32        NameOff;
+      CONST UINT8  *Data;
+      CONST CHAR8  *Name;
+
+      if ((P + 8) > TotalSize) {
+        break;
+      }
+
+      Len     = T1101Be32 (Fdt + P);
+      NameOff = T1101Be32 (Fdt + P + 4);
+      P      += 8;
+
+      if ((Len > TotalSize) || ((P + Len) > TotalSize) ||
+          (OffStrings + NameOff >= TotalSize)) {
+        break;
+      }
+
+      Data = Fdt + P;
+      Name = (CONST CHAR8 *)(Strings + NameOff);
+
+      if (T1101NameIs (Name, "atag,videolfb-fb_base_l") && (Len >= 4)) {
+        Base = (Base & 0xFFFFFFFF00000000ULL) | T1101Be32 (Data);
+      } else if (T1101NameIs (Name, "atag,videolfb-fb_base_h") && (Len >= 4)) {
+        Base = (Base & 0x00000000FFFFFFFFULL) |
+               ((UINT64)T1101Be32 (Data) << 32);
+      } else if (T1101NameIs (Name, "atag,videolfb-vramSize") && (Len >= 4)) {
+        Size = T1101Be32 (Data);
+      }
+
+      P += (Len + 3) & ~3u;
+    } else if (Token == 4) {
+      // NOP
+      continue;
+    } else if (Token == 9) {
+      // END
+      break;
+    } else {
+      break;
+    }
+  }
+
+  if ((Base == 0) || (Size == 0)) {
+    return FALSE;
+  }
+
+  *FbBase = Base;
+  *FbSize = Size;
+  return TRUE;
+}
 
 STATIC
 EFI_MEMORY_REGION_DESCRIPTOR
@@ -39,8 +173,13 @@ gMemoryDescriptor[] = {
   {"UEFI FD",            0x40000000, 0x00200000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
   {"UEFI Stack",         0x40200000, 0x00040000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
   {"DXE Heap",           0x40280000, 0x03C00000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
-  // [U] framebuffer from stock DTB atag (placeholder panel) - unverified
+  // [U] fallback only: static DTB atag placeholder; overridden at runtime from
+  // the live LK-patched FDT when it can be found.
   {"Display Reserved",   0x7E605000, 0x01BE0000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_THROUGH},
+  // x0 (live FDT pointer) saved by PlatformAssemblyInitialize.
+  {"T1101 DTB Scratch",  0x43F00000, 0x00010000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  // Vendor boot DTB load address region (dtb_addr 0x47C80000).
+  {"LK DTB",             0x47C00000, 0x00100000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
 
   // Register Regions
   {"GIC Distributor",    0x0C000000, 0x00040000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
@@ -60,11 +199,53 @@ gMemoryDescriptor[] = {
   {"Display OVL",        0x14005000, 0x00001000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE}
 };
 
+STATIC
+VOID
+T1101ApplyRuntimeFramebuffer (
+  VOID
+  )
+{
+  STATIC BOOLEAN  Done = FALSE;
+  UINT64          FbBase;
+  UINT64          FbSize;
+  UINT64          SavedDtb;
+  UINTN           Index;
+
+  if (Done) {
+    return;
+  }
+  Done = TRUE;
+
+  FbBase = 0;
+  FbSize = 0;
+
+  // 1. FDT pointer saved from x0 at the very first instruction.
+  SavedDtb = T1101Read64 (T1101_DTB_SCRATCH);
+  if (!T1101FdtFramebuffer (SavedDtb, &FbBase, &FbSize)) {
+    // 2. Vendor boot header DTB load address (dtb_addr = 0x47C80000).
+    if (!T1101FdtFramebuffer (T1101_DTB_FALLBACK, &FbBase, &FbSize)) {
+      return;
+    }
+  }
+
+  for (Index = 0; Index < ARRAY_SIZE (gMemoryDescriptor); Index++) {
+    if (T1101NameIs (gMemoryDescriptor[Index].Name, "Display Reserved")) {
+      gMemoryDescriptor[Index].Address = FbBase;
+      gMemoryDescriptor[Index].Length  = FbSize;
+      break;
+    }
+  }
+}
+
+
+
 VOID
 GetMemoryMap (
   OUT EFI_MEMORY_REGION_DESCRIPTOR **MemoryDescriptor,
   OUT UINT8                         *MemoryDescriptorCount)
 {
+  T1101ApplyRuntimeFramebuffer ();
+
   // Pass Data
   *MemoryDescriptor      = gMemoryDescriptor;
   *MemoryDescriptorCount = ARRAY_SIZE (gMemoryDescriptor);

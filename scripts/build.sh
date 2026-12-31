@@ -74,6 +74,12 @@ rm -rf "$MU/Platforms/Tecno/t1101Pkg"
 cp -a "$ROOT/platform/Tecno/t1101Pkg" "$MU/Platforms/Tecno/t1101Pkg"
 cp "$ROOT/Resources/Configs/t1101.toml" "$MU/Resources/Configs/t1101.toml"
 
+# 4b. Override upstream files with T1101-specific versions.
+cp "$ROOT/platform/Tecno/t1101Pkg/overrides/SimpleFb.c" \
+   "$MU/Silicon/Silicium/SiliciumPkg/Drivers/SimpleFbDxe/SimpleFb.c"
+cp "$ROOT/platform/Tecno/t1101Pkg/overrides/PlatformHelper.S" \
+   "$MU/Silicon/MediaTek/MT6789Pkg/Library/PlatformSecLib/AArch64/PlatformHelper.S"
+
 # 5. Build.
 log "building Mu-t1101.img ($TARGET)"
 cd "$MU"
@@ -81,6 +87,18 @@ python3 build_uefi.py -d t1101 -r "$TARGET" -c
 
 # 6. Collect output.
 [ -f "$MU/Mu-t1101.img" ] || { echo "build finished but Mu-t1101.img is missing" >&2; exit 1; }
+
+# 6b. Structural checks on the UEFI FD (before gzip packing).
+FD=$(find "$MU/Build/t1101Pkg" -name SILICIUM_UEFI.fd -print -quit 2>/dev/null || true)
+if [ -n "$FD" ]; then
+  log "checking $FD"
+  grep -aq "atag,videolfb-fb_base_l" "$FD" || { echo "FDT framebuffer parser missing from FD" >&2; exit 1; }
+  for drv in MsdcDxe EmmcDxe SdDxe; do
+    if grep -aq "$drv" "$FD"; then echo "unexpected storage driver $drv in FD" >&2; exit 1; fi
+  done
+  log "FD checks passed (FDT parser present; no MSDC/eMMC/SD driver)"
+fi
+
 mkdir -p "$OUT"
 cp "$MU/Mu-t1101.img" "$OUT/Mu-t1101.img"
 (cd "$OUT" && sha256sum Mu-t1101.img >Mu-t1101.img.sha256)
