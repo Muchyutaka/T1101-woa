@@ -100,11 +100,11 @@ be assumed to live somewhere in DRAM at runtime. **[U]**
   strings: LK locates/allocates the framebuffer through its mblock mechanism at
   runtime. No fixed fb base, vram size or stride constant was found in the ROM
   or LK. [V] strings; address/size/stride [U]
-- **Stride / pitch is unknown.** Nothing in the ROM gives the live stride; it is
-  not proven to equal 1200 px or 4800 B. MTK LK aligns the framebuffer stride
-  to `MTK_FB_ALIGNMENT = 32` pixels, so this build sets
-  `PixelsPerScanLine = ALIGN(1200, 32) = 1216` px (4864 B) — **[I] inferred**,
-  needs on-device confirmation.
+- **Stride / pitch is not in static ROM data.** MTK LK aligns the framebuffer
+  stride to `MTK_FB_ALIGNMENT = 32` pixels (1200 → 1216). This build reads the
+  live byte pitch from `OVL0_L0_PITCH` (`0x14005034`) and converts it to pixels;
+  if that read is implausible it falls back to `ALIGN(1200,32) = 1216` px
+  (4864 B). **[I]** until confirmed on screen.
 - **Runtime discovery in this build:** the UEFI reads the live framebuffer
   address from **`OVL0_L0_ADDR` (`0x14005F40`)** — the register LK programmed
   (the MT6789/G99 U-Boot port uses the same source) — plus `OVL0_L0_PITCH`
