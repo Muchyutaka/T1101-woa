@@ -47,9 +47,11 @@
   gArmPlatformTokenSpaceGuid.PcdCPUCorePrimaryStackSize|0x40000
 
   #
-  # Storage: T1101 is eMMC (stock scatter: storage_type EMMC, 512-byte blocks).
+  # Storage: T1101 is UFS (owner statement; stock DTB /soc/ufshci@11270000,
+  # fstab sysfs 11270000.ufshci). PcdStorageIsEMMC is FALSE.
+  # No UFS driver is enabled in this first-boot image yet.
   #
-  gMediaTekPkgTokenSpaceGuid.PcdStorageIsEMMC|TRUE
+  gMediaTekPkgTokenSpaceGuid.PcdStorageIsEMMC|FALSE
 
   #
   # SMBIOS

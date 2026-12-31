@@ -1,152 +1,168 @@
 # T1101 hardware facts (from the stock ROM)
 
-Sources: the stock package `Tecno-MegaPad-11-T1101-27.zip`
+Every claim is tagged:
+
+- **[V] verified** — read directly from the stock ROM files listed below (or
+  stated by the device owner, marked "owner").
+- **[I] inferred** — derived from ROM data but not directly stated (reason
+  given).
+- **[U] unknown / unverified** — not proven from the ROM; must be tested.
+
+Sources: stock package `Tecno-MegaPad-11-T1101-27.zip`
 (SHA-256 `b6036b918296e308d842110c3aaf0df414cd628b172084079c66826209852c2b`),
-its `MT6789_Android_scatter.txt`, `version.csv`, `boot.img`, `vendor_boot.img`
-and `dtbo.img`, cross-checked with the community device tree
+its `MT6789_Android_scatter.txt`, `version.csv`, `boot.img`, `vendor_boot.img`,
+`vendor_boot-debug.img`, `dtbo.img`, `lk.img`, and the community device tree
 [Muchyutaka/android_device_tecno_T1101](https://github.com/Muchyutaka/android_device_tecno_T1101).
-Where a value could not be confirmed, it says **UNVERIFIED**.
 
 ## Identity / build
 
-| Item | Value | Source |
+| Item | Value | Status |
 |---|---|---|
-| Device | TECNO MegaPad 11, codename T1101, project `t1101_m1101` | scatter |
-| SoC | MediaTek **MT6789 / MT8781** (Helio G99), 2× A76 + 6× A55 | preloader paths, `vendor_boot` DTB |
-| Android | 14 (SDK 34) | device tree notes |
-| Stock fingerprint | `TECNO/T1101-OP/TECNO-T1101:14/UP1A.231005.007/260625V1137:user/release-keys` | device tree notes (from stock) |
-| Stock package build time | 2026-04-10 11:45 UTC (`Open/tool_custom.ini` timestamp 1775821514) | stock ROM |
-| CPU clusters | 6× Cortex-A55 + 2× Cortex-A76 | `vendor_boot` DTB `/cpus` |
-| GIC | GICv3, distributor `0x0C000000`, redistributor `0x0C040000` | `vendor_boot` DTB |
+| Device | TECNO MegaPad 11, codename T1101, project `t1101_m1101` | [V] scatter, LK strings |
+| SoC | MediaTek **MT6789 / MT8781** (Helio G99), 2× A76 + 6× A55 | [V] preloader paths, `vendor_boot` DTB (`mediatek,MT6789`, 8 CPU nodes) |
+| Stock package version | `version.csv`: rows `Base` and `Open`; `Open/tool_custom.ini` build prefix `TECNO/T1101-OP/TECNO-T1101:14` | [V] |
+| Stock build time | 2026-04-10 11:45 UTC (timestamp 1775821514) | [V] `Open/tool_custom.ini` |
+| Stock fingerprint | `TECNO/T1101-OP/TECNO-T1101:14/UP1A.231005.007/260625V1137:user/release-keys` | [I] from community device-tree notes generated from stock; not re-read from `super.img` here |
+| GIC | GICv3, distributor `0x0C000000`, redistributor `0x0C040000` | [V] `vendor_boot` DTB |
 
 ## Boot images
 
-| Image | Value |
-|---|---|
-| `boot.img` | Android magic, **header v4**, 4096-byte page, kernel 19,659,735 B, ramdisk 1,380,093 B, signature 4096 B, empty cmdline |
-| `vendor_boot.img` | `VNDRBOOT`, **header v4**, 4096-byte page, kernel load addr **`0x40000000`**, ramdisk addr `0x66f00000`, vendor ramdisk 28,628,949 B, cmdline `bootopt=64S3,32N2,64N2`, tags/DTB addr `0x47c80000`, DTB size 209,659 B |
-| `dtbo.img` | 8,388,608 B, separate DTBO |
-
-The `0x40000000` kernel load address is why the UEFI FD is built at
-`0x40000000` (see `Resources/Configs/t1101.toml`).
-
-## Memory / framebuffer
-
-| Item | Value | Source |
+| Image | Value | Status |
 |---|---|---|
-| DRAM base | `0x40000000` | `vendor_boot` DTB `/memory` |
-| `/memory` size in stock DTB | `0x40000000` (**1 GiB placeholder**) | `vendor_boot` DTB |
-| Real DRAM size | **UNVERIFIED** (probed at runtime from EMI registers by Mu-Silicium) | — |
-| Framebuffer base | **`0x7E605000`** (`atag,videolfb-fb_base_h/l`) | `vendor_boot` DTB `/chosen` |
-| Framebuffer size | **`0x01BE0000`** (`atag,videolfb-vramSize`) | `vendor_boot` DTB `/chosen` |
-| Panel name in bootloader | `nt36672e_fhdp_dsi_vdo_60hz_jdi_dphy_drv` | `vendor_boot` DTB `/chosen` |
-| TEE / BL31 / GenieZone carveouts | **UNVERIFIED** (not present in stock DTB) | — |
+| `boot.img` | `ANDROID!`, header **v4**, page 4096, kernel 19,659,735 B, ramdisk 1,380,093 B, signature 4096 B, empty cmdline | [V] parsed header |
+| `vendor_boot.img` | `VNDRBOOT`, header **v4**, page 4096, `kernel_addr` `0x40000000`, `ramdisk_addr` `0x66f00000`, vendor ramdisk 28,628,949 B, cmdline `bootopt=64S3,32N2,64N2`, `dtb_addr`/`tags_addr` `0x47c80000`, DTB 209,659 B | [V] parsed header |
+| `vendor_boot-debug.img` | contains the same DTB (identical chosen/atag values) | [V] |
+| `dtbo.img` | 8,388,608 B, separate DTBO | [V] |
 
-Both framebuffer values may be patched by LK at run time. They are the only
-display addresses used by this port; they are NOT Xiaomi values.
+`kernel_addr = 0x40000000` in the vendor_boot header is the basis for building
+the UEFI FD at `0x40000000` (`Resources/Configs/t1101.toml`); for `boot.img` v4
+(no load address field) the same base as the reference MT6789 platform is used
+— **[I]**.
 
-## Partitions (stock scatter, before any Morpheus split)
+## Storage — UFS
 
-eMMC, 512-byte logical blocks (`storage_type: EMMC`, `preloader_emmc.img`
-exists; Morpheus T1101 notes agree).
+| Item | Value | Status |
+|---|---|---|
+| Storage type | **UFS** | [V] owner statement; `vendor_boot` DTB node `/soc/ufshci@11270000` (`compatible = mediatek,mt8183-ufshci`, `reg = 0x11270000 + 0x2300`, IRQ `0x89`, clocks `ufs/ufs_mp/unipro_tick/unipro_sys/ufs_aes/ufs_ck`, `vcc-supply`); `fstab.mt6789` uses `sysfs_path=/sys/devices/platform/soc/11270000.ufshci`; `lk.img` contains `/soc/ufshci@11270000` and UFS driver/strings |
+| UFS host base / size | `0x11270000` / `0x2300` | [V] DTB `reg` |
+| UFS logical sector size / LUN layout | not read from the device | [U] (do not assume 4Kn or 512 B until the live UFS descriptor is read) |
+| Live partition table (with Morpheus split) | not read | [U] — read from the tablet before any storage work |
+| Scatter file | contains generic MTK EMMC and UFS layout blocks; NOT evidence of eMMC | [V] file content; storage type is UFS per above |
+| Morpheus T1101 port note "eMMC 512 byte blocks" | contradicts the owner statement + DTB UFS node; treated as stale | [V] contradiction noted |
 
-| Partition | Size |
-|---|---|
-| `preloader` (EMMC_BOOT1) | `0x100000` |
-| `boot_a` / `boot_b` | `0x4000000` (64 MiB) |
-| `vendor_boot_a` / `_b` | `0x4000000` (64 MiB) |
-| `init_boot_a` / `_b` | `0x800000` |
-| `dtbo_a` / `_b` | `0x800000` |
-| `lk_a` / `lk_b` | `0x400000` |
-| `super` | `0x240000000` |
-| `userdata` | `0xc0000000` (48 GiB, pre-split) |
-| `metadata`, `nvram`, `nvdata`, `nvcfg` | `0x2000000`, `0x4000000`, `0x4000000`, `0x2000000` |
+`PcdStorageIsEMMC` is `FALSE`. **No storage driver is included in this
+first-boot image** (MsdcDxe, EmmcDxe and SdDxe removed from APRIORI/DXE; no UFS
+driver added yet). The generic `DiskIoDxe` / `PartitionDxe` / `Fat` drivers
+remain but have no controller to bind to.
 
-With Morpheus installed the **live** table is renamed/resized: only the active
-ROM owns `boot_a`/`super`/`userdata`; Main is `m2_*` while ROM 2 is active and
-ROM 2 is `r2_*` while Main is active. Always read it from the tablet
-(`fastboot oem rom list` / `oem rom info`) before any storage work. The
-scatter sizes above are the pre-split stock layout only.
+## Memory map
 
-**Do not flash:** `preloader*`, `lk*`, `tee*`, `gz*`, `vbmeta*`, `super`,
-`vendor_boot*`, `init_boot*`, `dtbo*`, `nvram`, `nvdata`, `nvcfg`, `proinfo`,
-`persist`, `protect1/2`, `seccfg`, `efuse`, `otp`, `md1img*`, `flashinfo`,
-partition tables, and every `m2_*` / `r2_*` partition.
+| Item | Value | Status |
+|---|---|---|
+| DRAM base | `0x40000000` | [V] `vendor_boot` DTB `/memory` |
+| `/memory` size in stock DTB | `0x40000000` (1 GiB) — placeholder, not real DRAM size | [V] value; [I] placeholder |
+| Real DRAM size | runtime-probed from EMI registers by Mu-Silicium `RamManagerLib` | [U] from ROM |
+| Reserved memory in stock DTB | one node: `/reserved-memory/ssmr-reserved-cma_memory`, `shared-dma-pool`, `size = 0x10000000` (256 MiB), `alignment = 0x01000000`, **no `reg`** | [V] |
+| TEE / BL31 / GenieZone carveout addresses | nodes `trusty/mtee`, `gz-main`, `nebula` exist but carry no addresses in the DTB | [U] |
+| Other reserved blocks (`mblock`) | not present in any ROM file extracted here | [U] |
 
-## Display
+### What `t1101Pkg/Library/MemoryMapLib/MemoryMapLib.c` declares
+
+| Entry | Address / size | Status |
+|---|---|---|
+| UEFI FD | `0x40000000` / `0x200000` | [I] matches `kernel_addr` and reference MT6789 layout; not proven on T1101 |
+| UEFI Stack | `0x40200000` / `0x40000` | [I] reference low-DRAM layout |
+| DXE Heap | `0x40280000` / `0x3C00000` (60 MiB) | [I] reference layout; does not overlap any address named in the stock DTB, but unknown TEE/BL31 carveouts could still collide — [U] |
+| Display Reserved | `0x7E605000` / `0x01BE0000` | **[U] unverified** — see Framebuffer below |
+| UFSHCI | `0x11270000` / `0x2300` | [V] DTB `ufshci@11270000` |
+| MSDC-0 / MSDC-1 / tops | `0x11230000` `0x10000`, `0x11240000` `0x1000`, `0x11F50000`, `0x11EF0000` | [V] DTB `mmc@11230000`, `mmc@11240000` (MMIO only; no driver bound) |
+| GIC D / GIC R / TopCkGen / InfraCfgAO / Pinctrl / Watchdog / APMixed / PWRAP / EMI / OVL | as in `MemoryMapLib.c` | [V] DTB `reg` properties |
+
+Reserved-region check: the only reserved node in the ROM (`ssmr-reserved-cma_memory`)
+has no address, so overlap cannot be computed; 256 MiB at 16 MiB alignment must
+be assumed to live somewhere in DRAM at runtime. **[U]**
+
+## Framebuffer and display
+
+**Framebuffer is unverified.** What the ROM actually shows:
+
+- The stock DTB `/chosen` has `atag,videolfb-fb_base_h/l = 0x7E605000`,
+  `atag,videolfb-vramSize = 0x01BE0000`, `atag,videolfb-fps = 6000`,
+  `atag,videolfb-lcmname = nt36672e_fhdp_dsi_vdo_60hz_jdi_dphy_drv`. [V]
+- `nt36672e_...` is **not** a T1101 panel; T1101 uses `jd9366ts` or
+  `icnl9951r` (DTBO + LK panel drivers). The same DTB is inside
+  `vendor_boot-debug.img`, so this is a build-time placeholder from another
+  product/generic config, not a live LK value. [V] for the mismatch; [I] placeholder.
+- 0x7E605000 + 0x01BE0000 = 0x801FF000, which is past the DTB's own
+  `/memory` end (0x80000000) — the atag values are not self-consistent. [V]
+- `lk.img` contains `vm_framebuffer`, `fb_mblock query failed`,
+  `mt_get_tempfb_addr`, and `%s, %d, fb_base:0x%llx, fb_va:0x%llx, size:%u`
+  strings: LK locates/allocates the framebuffer through its mblock mechanism at
+  runtime. No fixed fb base, vram size or stride constant was found in the ROM
+  or LK. [V] strings; address/size/stride [U]
+- **Stride / pitch is unknown.** Nothing in the ROM gives it; it is not proven
+  to equal 1200 px or 4800 B. `SimpleFbDxe` currently sets
+  `PixelsPerScanLine = FB_WIDTH` (1200) — [U], needs on-device verification.
+- LK panel drivers found in `lk.img`: `jd9366ts_fhd_dsi_vdo_dj_hjc_90hz_x1101_lcm_drv`
+  and `icnl9951r_fhd_dsi_vdo_hjr_hkc_90hz_x1101_lcm_drv`. [V]
+
+Panel facts: [V] from `dtbo.img`
 
 | Item | Value |
 |---|---|
-| Panel | 1200 × 1920, 90 Hz ("fhd,dsi,vdo,90hz,x1101") |
-| Panel variants | `jd9366ts` (JD9366TS, `dj,hjc`) and `icnl9951r` (Chipone ICNL9951R, `hjr,hkc`) |
-| DSI | `dsi@14013000`, MIPI TX `0x11F60000` |
-| OVL | `disp_ovl0@14005000`, `disp_ovl0_2l@14006000` |
-| PWM backlight | `disp_pwm0@1100E000` |
-| GOP | SimpleFbDxe at 1200×1920×32 using the LK framebuffer above (Mu-Silicium) |
+| Panel variants | `jd9366ts` (`fhd,dsi,vdo,dj,hjc,90hz,x1101`) and `icnl9951r` (`fhd,dsi,vdo,hjr,hkc,90hz,x1101`) |
+| Resolution | 1200 × 1920 — from touch `jadard,panel-coords = 0x4B0 × 0x780` and `chipone,x-res/y-res = 0x4AF/0x77F` (max coords) |
+| Refresh | 90 Hz (compatible strings; the DTB fps atag says 6000 = placeholder) |
+| Panel GPIOs | `reset-gpios` 85, `tpreset-gpios` 152, `bias-gpios` 55/54 |
+| DSI / OVL / PWM | `dsi@14013000`, `mipi_tx_config@11F60000`, `disp_ovl0@14005000`, `disp_ovl0_2l@14006000`, `disp_pwm0@1100E000` |
+| GOP mode | 1200×1920×32 (from the resolution above) — [I] |
 
-## Touch
+## Touch — [V] from `dtbo.img` and `vendor_boot.dtb`
 
 | Item | Value |
 |---|---|
-| Controller | Jadard `jadard,jdcommon` + `adaptive-touchscreen` (Chipone properties also present for the other panel variant) |
-| Bus | SPI0 `0x1100A000` |
-| IRQ GPIO | 9 |
-| Reset GPIO | 152 |
+| Controller | `jadard,jdcommon` + `adaptive-touchscreen` (Chipone properties present in the same node for the other panel variant) |
+| Bus | SPI0 `0x1100A000` (`spi0@1100a000`, mediatek,mt6789-spi) |
+| IRQ / reset GPIO | 9 / 152 |
 | Panel coords | 1200 × 1920 (`0x4B0 × 0x780`) |
-| Windows driver | none yet (not part of the first boot; later stage) |
-
-`vendor_boot` DTB also contains a stale `/touch_panel` node compatible
-`goodix,touch`; the real controller from DTBO is Jadard/Chipone.
+| Note | `vendor_boot` DTB also has a stale `/touch_panel` node compatible `goodix,touch`; DTBO node is the real one |
+| Windows driver | none yet (later stage) |
 
 ## Buttons
 
-| Input | Value |
-|---|---|
-| Power | MT6366 PMIC key, `mt6366keys/power`, `linux,keycodes = 116` |
-| Volume up | **UNVERIFIED**: mapped to the MT6366 "home" PMIC key as a guess; stock DTB only declares the power key |
-| Volume down | **UNKNOWN**: no GPIO pin found in the stock DTB; left disabled in `KeypadDeviceLib` |
-| Hall sensor | `hall_1`, `mediatek,hall` (lid/keyboard cover, later stage) |
+| Input | Value | Status |
+|---|---|---|
+| Power | MT6366 PMIC key: `/soc/pwrap@10026000/mt6366/mt6366keys/power`, `linux,keycodes = 116` (KEY_POWER) | [V] |
+| Keypad controller | `/soc/kp@10010000`: `compatible = mediatek,kp`, reg `0x10010000` size `0x1000`, IRQ `0x6A`, `mediatek,key-debounce-ms = 1024`, `mediatek,hw-map-num = 72`, `mediatek,hw-init-map` first entry = `114` (`KEY_VOLUMEDOWN`); **no `mediatek,hw-map` property and no child key nodes** | [V] |
+| Volume up / volume down | **unknown** — kp@10010000 exists but its key matrix codes are not in the DTB. Both are disabled in `KeypadDeviceLib`. The PMIC "home" key is no longer used. | [U] |
+| Hall sensor | `hall_1`, `mediatek,hall` | [V] |
 
-## Storage
-
-| Item | Value |
-|---|---|
-| eMMC | MSDC-0 `0x11230000`, top `0x11F50000` (`mediatek,mt6789-mmc`) |
-| SD | MSDC-1 `0x11240000`, top `0x11EF0000` |
-| Sector size | 512 B (eMMC) |
-| Mu-Silicium config | `gMediaTekPkgTokenSpaceGuid.PcdStorageIsEMMC = TRUE` |
-| UFS `0x11270000` | **not present** in this ROM; the community "UFS" note does not match T1101 stock firmware. ROM wins. |
-
-Storage access in this stage is **read-only** (listing/discovery only).
-
-## USB / power / audio
+## USB / power / audio — [V] from `dtbo.img` unless noted
 
 | Item | Value |
 |---|---|
-| USB controller | MT6789 MUSB 2.0 `usb0@11200000`, PHY `0x11F40000` |
-| Type-C/PD controller | RT1711H-compatible `usb_type_c@4e` (RT-tcpc) |
-| Chargers | ETA6937 `0x6A`, Southchip SC8950 `0x6B` (switched charger) |
-| PMIC | MT6366 (`pwrap@10026000`), MT6375 charger node (disabled in DTB), RT5133 `0x18` |
+| USB controller | MT6789 MUSB 2.0 `usb0@11200000`, PHY `0x11F40000` (`vendor_boot` DTB) |
+| Type-C/PD | RT1711H-compatible `usb_type_c@4e` (RT-tcpc) |
+| Chargers | ETA6937 `0x6A` (`mediatek,eta6937`), Southchip SC8950 `0x6B` (`southchip,sc8950`) |
+| PMIC | MT6366 (`pwrap@10026000`); MT6375 node (`status = disabled`); RT5133 `0x18` |
 | Speaker amps | AW87xxx `0x58` and `0x5B` |
-| Modem | MT6789 Gen97 (`dpmaif`, `ccif`) |
-| Wi-Fi/BT | MT6631 ConnSys (`consys@18002000`) |
-| Fingerprint | `goodix_fp` node (side-mounted, later stage) |
+| Modem | MT6789 Gen97 (`dpmaif`, `ccif`) (`vendor_boot` DTB) |
+| Wi-Fi/BT | MT6631 ConnSys `consys@18002000` (`vendor_boot` DTB) |
+| Fingerprint | `goodix_fp` node (later stage) |
 
 ## Exception level / GenieZone
 
-- Mu-Silicium `Sec` supports entering from EL1 or EL2
-  (`Sec/AArch64/ModuleEntryPoint.S`); the actual EL is printed by the DEBUG
-  build at boot.
-- T1101 stock firmware contains the GenieZone/Trustonic trusted environment
-  (`trusty`, `mtee`, `nebula`, `gz` nodes in the stock DTB). Whether multiple
-  cores/PSCI work under UEFI with the current Morpheus LK is **UNVERIFIED**;
-  a known reference hard problem on this SoC.
+- Mu-Silicium `Sec` can enter from EL1 or EL2
+  (`Sec/AArch64/ModuleEntryPoint.S`); the actual EL on T1101 is **[U]** until
+  the DEBUG build prints it at boot.
+- Stock DTB contains `trusty` / `mtee` / `gz-main` / `nebula` nodes
+  (GenieZone present). Whether SMP/PSCI work under UEFI with the current
+  Morpheus LK is **[U]**.
 
 ## Not copied from the Xiaomi reference
 
-The upstream `stonePkg` values for the BL31/TrustZone/SCP/SSPM carveouts,
-display address/size, button GPIOs, UFS assumption and SMBIOS strings are
-**not** used. `t1101Pkg` keeps only the generic low-DRAM UEFI layout
-(`0x40000000` FD, `0x40200000` stack, `0x40280000` DXE heap) plus the T1101
-framebuffer and MMIO ranges listed above. If the tablet hangs before the
-screen comes up, the low-DRAM carveout assumption is the first thing to check.
+`stonePkg` values for BL31/TrustZone/SCP/SSPM carveouts, display
+address/size/stride, button GPIOs, UFS/eMMC assumptions and SMBIOS strings are
+not used. `t1101Pkg` keeps only the low-DRAM UEFI layout (FD/stack/heap),
+T1101 MMIO ranges, the T1101 UFS node and the stock-DTB framebuffer value
+(marked unverified).

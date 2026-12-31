@@ -235,19 +235,24 @@ KeypadDeviceConstructor ()
   }
 
   // Configure keys (T1101)
-  /// Volume Up: MT6366 PMIC "home" key. Stock DTB only declares the power
-  /// key under mt6366keys, so home/volume-up is UNVERIFIED on T1101.
+  // Verified: stock DTB declares only the MT6366 PMIC power key
+  // (mt6366keys/power, linux,keycodes = 116 = KEY_POWER).
+  // Unknown: volume keys. The stock DTB has /soc/kp@10010000 (mediatek,kp,
+  // hw-map-num = 72, first hw-init-map entry = 114) but no hw-map property
+  // and no GPIO key nodes, so the volume-key matrix codes are not known.
+  // Do not guess a PMIC home key or a GPIO pin: both volume keys stay disabled.
+
+  /// Volume Up: disabled (unknown key source; not the PMIC home key).
   StaticContext       = KeypadKeyCodeToKeyContext (115);
-  StaticContext->Type = KEY_TYPE_PMIC;
+  StaticContext->Type = KEY_TYPE_UNKNOWN;
   StaticContext->Pin = 0;
 
-  /// Volume Down: T1101 GPIO pin is not known from the stock DTB, so it is
-  /// left disabled (KEY_TYPE_UNKNOWN) instead of guessing a pin.
+  /// Volume Down: disabled (unknown key source).
   StaticContext       = KeypadKeyCodeToKeyContext (116);
   StaticContext->Type = KEY_TYPE_UNKNOWN;
   StaticContext->Pin = 0;
 
-  /// Power: MT6366 power key (stock DTB mt6366keys/power, linux,keycodes = 116).
+  /// Power: MT6366 PMIC power key (verified in stock DTB).
   StaticContext       = KeypadKeyCodeToKeyContext (117);
   StaticContext->Type = KEY_TYPE_PMIC;
   StaticContext->Pin = 1;

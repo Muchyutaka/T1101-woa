@@ -15,8 +15,8 @@ hardware.**
   (same MT6789 SoC); every hardware value is either taken from the T1101 stock
   firmware or marked UNVERIFIED in [docs/hardware.md](docs/hardware.md).
 - Goal of this stage: screen output (UEFI setup / debug text) and buttons,
-  then read-only eMMC. ACPI, Windows drivers and Windows deployment are later
-  stages (reference: `SAN_Device_Itel_P13001L`, `MT6789_ACPI`,
+  then storage (T1101 is UFS; no storage driver is in this first-boot image).
+  ACPI, Windows drivers and Windows deployment are later stages (reference: `SAN_Device_Itel_P13001L`, `MT6789_ACPI`,
   `MT6789_Windows_Drivers`, `mt6789-mali-winarm64`, `SAN_I_Tools`).
 
 ## How it builds

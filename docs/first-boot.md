@@ -10,7 +10,7 @@ Then, and only then:
 ## 0. What this test does
 
 `fastboot boot` sends a boot image over USB and starts it **from RAM, once**.
-Nothing is written to eMMC. If the image hangs, hold Power to reboot back into
+Nothing is written to storage (UFS). If the image hangs, hold Power to reboot back into
 Morpheus/Android. ROM 2 and the partition table are not touched.
 
 Do **not** use `fastboot flash`, `fastboot -w`, `fastboot erase`,
@@ -72,8 +72,9 @@ Expected on success (this is a Mu-Silicium DEBUG build):
 1. Black screen briefly, then Mu-Silicium boot text (DEBUG serial output is
    drawn on the framebuffer) and the UEFI boot manager / setup menu, drawn at
    1200×1920.
-2. Power button should act as ENTER. Volume up is mapped to the MT6366 "home"
-   key as a guess; volume down is disabled until its GPIO is known.
+2. Power button should act as ENTER (MT6366 PMIC power key, verified in the
+   stock DTB). Volume up and volume down are disabled: their key codes are not
+   known from the stock DTB (see `docs/hardware.md`).
 3. The tablet restarts by holding Power. Nothing was written.
 
 Possible outcomes to report:
@@ -81,7 +82,7 @@ Possible outcomes to report:
 | What you see | Meaning |
 |---|---|
 | Text/menu on screen, Power works | Success for this stage; send a photo |
-| Backlight/panel stays black, no text | Framebuffer address or DRAM layout assumption is wrong (or LK patches the fb at runtime) |
+| Backlight/panel stays black, no text | Framebuffer base/size/stride or DRAM layout assumption is wrong (all unverified; LK may place the fb at runtime) |
 | Hangs immediately, no backlight | Very early failure (FD load / memory map / EL) |
 | Reboot loop | Same; stop after 3 attempts, no new evidence |
 
@@ -120,9 +121,14 @@ document it separately with that warning.
 
 ## 7. Unknowns this test is checking
 
-- DRAM/TEE layout: the low 64 MiB UEFI heap and the `0x7E605000` framebuffer
-  come from the stock DTB; LK may patch the framebuffer at runtime.
+- Framebuffer base, vram size and stride: `0x7E605000` / `0x01BE0000` come from
+  a stock DTB whose panel name is a placeholder; stride is not proven to be
+  1200 px. LK locates the framebuffer at runtime through its mblock mechanism.
+- DRAM/TEE layout: the low 64 MiB UEFI heap has no overlap with any address
+  named in the stock DTB, but TEE/BL31 carveouts are not listed in the DTB.
 - Actual exception level (EL1/EL2) and whether GenieZone blocks SMP later.
-- Volume-up/down key mapping.
+- Volume-up/down key mapping (kp@10010000 exists but has no hw-map in the DTB).
 - Whether LK's `fastboot boot` on this Morpheus port accepts Mu-Silicium's
   v4/gzip payload.
+- This image has no storage driver (UFS is not driven yet); storage access is
+  a later stage.
