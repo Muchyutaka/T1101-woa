@@ -65,7 +65,7 @@ READ_LOCK_STATUS   = TRUE
   # Device Tree (not embedded; build uses LK's DTB at runtime later)
   #
 
-  !include MediaTekPkg/Extra.fdf.inc
+  !include Include/T1101Extra.fdf.inc
 
 [FV.FVMAIN_COMPACT]
 FvAlignment        = 8

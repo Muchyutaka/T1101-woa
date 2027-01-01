@@ -82,6 +82,10 @@ cp "$ROOT/platform/Tecno/t1101Pkg/overrides/FrameBufferSerialPortLib.c" \
 cp "$ROOT/platform/Tecno/t1101Pkg/overrides/PlatformHelper.S" \
    "$MU/Silicon/MediaTek/MT6789Pkg/Library/PlatformSecLib/AArch64/PlatformHelper.S"
 
+# Add T1101 SCSI sense-key diagnostics to the pinned Mu_Basecore ScsiDisk driver.
+python3 "$ROOT/scripts/patch_scsi_sense.py" \
+  "$MU/Mu_Basecore/MdeModulePkg/Bus/Scsi/ScsiDiskDxe/ScsiDisk.c"
+
 grep -q "T1101GetFrameBufferStride" \
   "$MU/Silicon/Silicium/SiliciumPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.c" \
   || { echo "FrameBufferSerial override was not applied" >&2; exit 1; }

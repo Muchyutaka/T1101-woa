@@ -344,10 +344,14 @@ MtkUfsDeviceReset (
   VOID
   )
 {
+  DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: UFS device reset via SMC\n"));
   MtkUfsSmc (UFS_MTK_SIP_DEVICE_RESET, 0, 0);
   MicroSecondDelay (15);
   MtkUfsSmc (UFS_MTK_SIP_DEVICE_RESET, 1, 0);
-  MicroSecondDelay (15000);
+  // The reference waited 15 ms; T1101's first HCE enable raced device recovery.
+  // Give the UFS device/link extra time before EDK2 starts controller init.
+  MicroSecondDelay (200000);
+  DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: UFS reset recovery delay done\n"));
 }
 
 //
@@ -736,6 +740,8 @@ MtkUfsPlatformCallback (
 
   switch (CallbackPhase) {
     case EdkiiUfsHcPreHce:
+      DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: PreHce start\n"));
+
       // Disable AH8 idle timer
       MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_AHIT), 0);
 
@@ -746,7 +752,7 @@ MtkUfsPlatformCallback (
       // Enable UFS reference clock and pulse hardware RST_n via ATF SMC
       MtkUfsSetupRefClk (TRUE);
       MtkUfsDeviceReset ();
-      DEBUG ((DEBUG_INFO, "MtkUfsHciDxe: PreHce done (IP_VER=0x%08x)\n", MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_MTK_IP_VER))));
+      DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: PreHce done (IP_VER=0x%08x)\n", MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_MTK_IP_VER))));
       return EFI_SUCCESS;
 
     case EdkiiUfsHcPostHce:
@@ -863,6 +869,6 @@ MtkUfsHciDxeEntry (
          &mExitBootEvent
          );
 
-  DEBUG ((DEBUG_INFO, "MtkUfsHciDxe: MT6789 UFSHCI registered @ 0x%llx\n", mUfsHcBase));
+  DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: MT6789 UFSHCI registered @ 0x%llx\n", mUfsHcBase));
   return EFI_SUCCESS;
 }
