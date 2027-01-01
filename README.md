@@ -2,14 +2,16 @@
 
 First UEFI boot for **TECNO MegaPad 11 (T1101 / MediaTek MT6789 / Helio G99)**,
 built on [Project Silicium Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium).
-First step toward Windows 11 ARM64 on the tablet. A RAM-only `fastboot boot`
-test reached UEFI DXE/GOP/BDS on hardware; it reports no operating system
-because this image intentionally has no UFS/storage driver. It is **not** a
-Windows boot and has not been flashed.
+First step toward Windows 11 ARM64 on the tablet. RAM-only `fastboot boot`
+tests have reached UEFI DXE/GOP/BDS on hardware. Current work is UFS controller
+and partition enumeration; the tablet still reports no bootable OS because no
+Windows/UEFI boot loader has been installed. It is **not** a Windows boot and
+has not been flashed.
 
-> Safety: this repo is source-only for a RAM boot test (`fastboot boot`).
-> Nothing here flashes the tablet. ROM 2 (your data) must never be touched.
-> See [docs/first-boot.md](docs/first-boot.md) before running anything.
+> Safety: current hardware tests use RAM-only `fastboot boot`. ROM 2 (your data)
+> and low-level firmware partitions must not be written. See
+> [AGENTS.md](AGENTS.md) for the current development/safety policy and
+> [docs/first-boot.md](docs/first-boot.md) before running anything.
 
 ## Status
 
@@ -21,12 +23,18 @@ Windows boot and has not been flashed.
   log and BDS "Failed to Find an Operating System!" screen. The live
   framebuffer was `0xFE41A000`, vram size `0x1AC0000`, GOP stride 1216 px;
   RamManager reported the expected 8 GiB RAM span.
-- Next blocker: on-device UFS enumeration. The current test build includes an
-  experimental MT6789 UFS HC adapter plus EDK2 UFS/SCSI/Block I/O stack; it has
-  not yet been hardware-tested. USB mass-storage host support remains absent.
-  ACPI, Windows drivers and Windows deployment are later stages (reference:
+- Next blocker: on-device UFS command completion and LUN enumeration. The
+  current test build includes an MT6789 UFS HC/platform adapter plus the EDK2
+  UFS/SCSI/Block I/O stack; the first minimal adapter timed out during NOP/device
+  init, and a full MT6789 reset/ref-clock sequence has been adapted from a
+  same-SoC reference. USB mass-storage host support remains absent. ACPI,
+  Windows drivers and Windows deployment are later stages (reference:
   `SAN_Device_Itel_P13001L`, `MT6789_ACPI`, `MT6789_Windows_Drivers`,
   `mt6789-mali-winarm64`, `SAN_I_Tools`).
+- Public same-SoC projects such as `cpday11-dev/edk2-mt6789`,
+  `mnnoee/u-boot-mtk-g99`, Linux and EDK2 may be used as references for generic
+  MT6789 blocks; board-specific T1101 values still require T1101 evidence. See
+  [AGENTS.md](AGENTS.md).
 
 ## How it builds
 
@@ -58,6 +66,7 @@ platform/Tecno/t1101Pkg/      T1101 UEFI platform (dsc/fdf/DeviceBuild/Libs)
 Resources/Configs/t1101.toml  FD base/size + boot header v4 config
 scripts/build.sh              single build entry point (local + CI)
 .github/workflows/build.yml   CI: build + upload untested image artifact
+AGENTS.md                     development rules, evidence policy, safety invariants
 docs/hardware.md              T1101 hardware facts from stock ROM + unknowns
 docs/first-boot.md            backup, RAM test, rollback, what to send back
 ```

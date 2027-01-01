@@ -53,13 +53,17 @@ the UEFI FD at `0x40000000` (`Resources/Configs/t1101.toml`); for `boot.img` v4
 | Morpheus T1101 port note "eMMC 512 byte blocks" | contradicts the owner statement + DTB UFS node; treated as stale | [V] contradiction noted |
 
 `PcdStorageIsEMMC` is `FALSE`. MsdcDxe, EmmcDxe and SdDxe remain removed.
-The earlier display-only image had no UFS driver; the 2027-01-01 UFS test build
-adds an experimental `Mt6789UfsHcDxe` MMIO/DMA adapter plus EDK2
-`UfsPassThruDxe`, `ScsiBusDxe` and `ScsiDiskDxe`. It is intended for controller,
-LUN and GPT enumeration; the platform code contains no UFS write/format logic.
-`DiskIoDxe`, `PartitionDxe` and `Fat` are present, but BDS only reads during
-normal boot enumeration. The uncompressed FVMAIN volume was 99% full after this
-addition, so further drivers/apps may require removing unused applications.
+The UFS test stack contains `Mt6789UfsHcDxe` plus EDK2 `UfsPassThruDxe`,
+`ScsiBusDxe` and `ScsiDiskDxe`. The first minimal adapter timed out during NOP/
+device initialization despite healthy controller registers; the next build
+replaced it with an MT6789-specific sequence adapted from the public
+`cpday11-dev/edk2-mt6789` reference (BSD-2-Clause-Patent): ref-clock setup, UFS
+reset SMC, HCE/link callbacks, UniPro setup, DMA bounce buffers and cache
+maintenance. It is intended for controller, LUN and GPT enumeration; no UFS
+write/format application is included. `DiskIoDxe`, `PartitionDxe` and `Fat`
+are present, but normal BDS enumeration is read-only. The uncompressed FVMAIN
+volume was about 99% full after this addition, so further drivers/apps may
+require removing unused applications.
 
 ## Memory map
 

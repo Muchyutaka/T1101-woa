@@ -74,8 +74,8 @@ Expected on success (this is a Mu-Silicium DEBUG build):
    successful 2027-01-01 boot showed the logo and BDS text with framebuffer
    `0xFE41A000` / vram `0x1AC0000` and GOP stride 1216 px.
 2. For the UFS test build, watch for:
-   `T1101 UFS HC: CAP=... VER=... IS=... HCS=... HCE=...`,
-   `T1101 UFS HC: adapter installed`,
+   `MtkUfsHciDxe: MT6789 UFSHCI registered`,
+   `MtkUfsHciDxe: PreHce done`,
    `UfsPassThru Start`, `UFS LUN ... is enabled`, and PartitionDxe/BDS storage
    messages. The DEBUG build is slow and inserts a delay on each newline; leave
    it connected for up to two minutes before forcing a reboot.
@@ -90,7 +90,7 @@ Possible outcomes to report:
 |---|---|
 | Text/menu on screen, Power works | Success for this stage; send a photo |
 | UFS HC register line followed by `UFS LUN ... is enabled` and partition messages | Storage enumeration is working; photograph the full storage section |
-| `Ufs Host Controller Initialization Error`, timeout, or no UFS LUN | UFS hand-off/clock/PHY/DMA issue; photograph the `T1101 UFS HC` and `UfsPassThru` lines |
+| `Ufs Host Controller Initialization Error`, timeout, or no UFS LUN | UFS hand-off/clock/PHY/DMA issue; photograph the `MtkUfsHciDxe` and `UfsPassThru` lines |
 | Logo/BDS then `Failed to Find an Operating System!` after UFS LUNs appear | UFS/Block I/O enumeration may work, but no supported/bootable EFI loader path was found |
 | Readable DEBUG text but no menu | GOP/BDS issue after early framebuffer console; photograph the last lines |
 | Backlight on, but text is diagonal/sheared/repeated | Stride mismatch; photograph the `T1101 FB ...` line so the raw pitch can be read |
@@ -98,9 +98,12 @@ Possible outcomes to report:
 | Backlight on, garbled top-only shape | Framebuffer stride/alpha/address mismatch; fixed in build `f2a892a` by using OVL pitch `0x44` |
 | Backlight/panel stays black, no text | Framebuffer base or DRAM layout assumption is wrong (LK may place the fb at runtime) |
 | Hangs immediately, no backlight | Very early failure (FD load / memory map / EL) |
-| Reboot loop | Same; stop after 3 attempts, no new evidence |
+| Reboot loop | Same; stop repeating the unchanged image and send the logs |
 
-**Stop after three failed attempts** and send the logs; do not keep flashing.
+Do not blindly repeat an unchanged failing RAM boot. Two or three attempts are
+enough to rule out a bad cable/contact issue; after that, send the logs and wait
+for a diagnostic or fixed build. A new image, cable, port, or captured log is a
+new attempt and is not prohibited.
 
 ## 4. What to send back
 
