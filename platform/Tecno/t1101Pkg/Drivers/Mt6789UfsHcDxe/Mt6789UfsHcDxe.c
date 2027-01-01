@@ -804,25 +804,78 @@ MtkUfsPlatformCallback (
   IN OUT VOID                                  *CallbackData
   )
 {
+  EDKII_UFS_HC_DRIVER_INTERFACE  *DriverIntf;
+  EFI_STATUS                     Status;
+  UINT32                         Val;
+
   (VOID)ControllerHandle;
-  (VOID)CallbackData;
+  DriverIntf = (EDKII_UFS_HC_DRIVER_INTERFACE *)CallbackData;
 
   switch (CallbackPhase) {
     case EdkiiUfsHcPreHce:
-      DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: LK-idle hand-off (preserve HCE/link)\n"));
+      DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: PreHce start\n"));
 
-      // Disable auto-hibernate idle timer before stopping request lists.
+      // Disable AH8 idle timer
       MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_AHIT), 0);
 
-      // Stop LK's request lists before EDK2 reprograms their base addresses.
+      // Enable CLK_CG early to bypass abnormal ERR_CHK signal
+      Val = MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_XOUFS_CTRL));
+      MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_XOUFS_CTRL), Val | 0x80U);
+
+      // Enable UFS reference clock and pulse hardware RST_n via ATF SMC
+      MtkUfsSetupRefClk (TRUE);
+      MtkUfsDeviceReset ();
       MtkUfsQuiesceListsForHandOff ();
+      DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: PreHce done (IP_VER=0x%08x)\n", MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_MTK_IP_VER))));
       return EFI_SUCCESS;
 
     case EdkiiUfsHcPostHce:
+      return EFI_SUCCESS;
+
     case EdkiiUfsHcPreLinkStartup:
+      if (DriverIntf == NULL) {
+        return EFI_INVALID_PARAMETER;
+      }
+
+      MtkUfsDmeSet (DriverIntf, VS_UNIPROPOWERDOWNCONTROL, 0);
+
+      Status = MtkUfsDmeSet (DriverIntf, PA_LOCAL_TX_LCC_ENABLE, 0);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: PA_LOCAL_TX_LCC_ENABLE set failed: %r\n", Status));
+      }
+
+      Val = 0;
+      if (!EFI_ERROR (MtkUfsDmeGet (DriverIntf, VS_SAVEPOWERCONTROL, &Val))) {
+        Val &= ~BIT6;
+        MtkUfsDmeSet (DriverIntf, VS_SAVEPOWERCONTROL, Val);
+        MtkUfsDmeSet (DriverIntf, VS_DEEP_STALL_REG, Val);
+      }
+
+      return EFI_SUCCESS;
+
     case EdkiiUfsHcPostLinkStartup:
+      if (DriverIntf == NULL) {
+        return EFI_INVALID_PARAMETER;
+      }
+
+      Val = 0;
+      if (!EFI_ERROR (MtkUfsDmeGet (DriverIntf, VS_SAVEPOWERCONTROL, &Val))) {
+        Val |= (RX_SYMBOL_CLK_GATE_EN | SYS_CLK_GATE_EN | TX_CLK_GATE_EN);
+        MtkUfsDmeSet (DriverIntf, VS_SAVEPOWERCONTROL, Val);
+      }
+
+      Val = 0;
+      if (!EFI_ERROR (MtkUfsDmeGet (DriverIntf, VS_DEBUGCLOCKENABLE, &Val))) {
+        Val &= ~TX_SYMBOL_CLK_REQ_FORCE;
+        MtkUfsDmeSet (DriverIntf, VS_DEBUGCLOCKENABLE, Val);
+      }
+
+      MtkUfsSwitchToHighSpeedMode (DriverIntf);
+
+      DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: PostLinkStartup done\n"));
+      return EFI_SUCCESS;
+
     default:
-      // LK has already initialized the UniPro link; do not reset or retrain it.
       return EFI_SUCCESS;
   }
 }
@@ -831,9 +884,9 @@ STATIC EDKII_UFS_HC_PLATFORM_PROTOCOL  mMtkUfsHcPlatformProtocol = {
   EDKII_UFS_HC_PLATFORM_PROTOCOL_VERSION,
   MtkUfsOverrideHcInfo,
   MtkUfsPlatformCallback,
-  EdkiiUfsCardRefClkFreqObsolete,
-  TRUE,  // SkipHceReenable: keep LK's enabled HCE and link state
-  TRUE   // SkipLinkStartup: LK already brought up UniPro
+  EdkiiUfsCardRefClkFreq26Mhz,
+  FALSE, // Perform full MT6789 HCE reset/link startup
+  FALSE
 };
 
 STATIC

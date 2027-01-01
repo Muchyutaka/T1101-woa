@@ -82,9 +82,12 @@ cp "$ROOT/platform/Tecno/t1101Pkg/overrides/FrameBufferSerialPortLib.c" \
 cp "$ROOT/platform/Tecno/t1101Pkg/overrides/PlatformHelper.S" \
    "$MU/Silicon/MediaTek/MT6789Pkg/Library/PlatformSecLib/AArch64/PlatformHelper.S"
 
-# Add T1101 SCSI sense-key diagnostics to the pinned Mu_Basecore ScsiDisk driver.
+# Add T1101 SCSI sense-key diagnostics and longer UFS HCE recovery waits
+# to the pinned Mu_Basecore sources.
 python3 "$ROOT/scripts/patch_scsi_sense.py" \
   "$MU/Mu_Basecore/MdeModulePkg/Bus/Scsi/ScsiDiskDxe/ScsiDisk.c"
+python3 "$ROOT/scripts/patch_ufs_hce_timeout.py" \
+  "$MU/Mu_Basecore/MdeModulePkg/Bus/Ufs/UfsPassThruDxe/UfsPassThruHci.c"
 
 grep -q "T1101GetFrameBufferStride" \
   "$MU/Silicon/Silicium/SiliciumPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.c" \
