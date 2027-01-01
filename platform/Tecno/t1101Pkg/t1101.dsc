@@ -80,6 +80,11 @@
   #
   KeypadDeviceLib|t1101Pkg/Library/KeypadDeviceLib/KeypadDeviceLib.inf
 
+  #
+  # SCSI/UFS stack support (not mapped by Mu-Silicium's phone-oriented DSC)
+  #
+  UefiScsiLib|MdePkg/Library/UefiScsiLib/UefiScsiLib.inf
+
 [Components]
   #
   # Input
