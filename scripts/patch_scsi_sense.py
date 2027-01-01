@@ -35,6 +35,7 @@ def main() -> int:
         b"      UINTN                 SenseIndex;",
         b"      EFI_SCSI_SENSE_DATA  *SensePtr;",
         b"",
+        b'      DEBUG ((DEBUG_ERROR, "T1101 READ10 STATUS: Return=%r Host=0x%02x Target=0x%02x SenseLen=%u\\n", ReturnStatus, HostAdapterStatus, TargetStatus, (UINT32)SenseDataLength));',
         b"      for (SenseIndex = 0;",
         b"           SenseIndex < (UINTN)(SenseDataLength / sizeof (EFI_SCSI_SENSE_DATA));",
         b"           SenseIndex++) {",
