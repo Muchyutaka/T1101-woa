@@ -63,7 +63,7 @@ STATIC MT6789_UFS_DEVICE_PATH  mUfsDevicePath = {
     END_DEVICE_PATH_TYPE,
     END_ENTIRE_DEVICE_PATH_SUBTYPE,
     {
-      END_DEVICE_PATH_LENGTH,
+      (UINT8)sizeof (EFI_DEVICE_PATH),
       0
     }
   }
