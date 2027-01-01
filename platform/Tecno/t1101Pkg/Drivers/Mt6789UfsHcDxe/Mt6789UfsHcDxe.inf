@@ -1,0 +1,43 @@
+## @file
+#  T1101 / MT6789 platform UFS host-controller adapter for EDK2 UfsPassThruDxe.
+#
+#  This is a thin MMIO/DMA adapter. The UFSHCI and SCSI state machine lives in
+#  MdeModulePkg/Bus/Ufs/UfsPassThruDxe.
+#
+#  Copyright (c) 2026, Project T1101-WoA contributors.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = Mt6789UfsHcDxe
+  FILE_GUID                      = 8C4F2B61-7D9A-4E3B-9F28-6C0A5D71E904
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 0.1
+  ENTRY_POINT                    = Mt6789UfsHcEntry
+
+[Sources]
+  Mt6789UfsHcDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  CacheMaintenanceLib
+  DebugLib
+  DxeServicesTableLib
+  IoLib
+  MemoryAllocationLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[Protocols]
+  gEfiDevicePathProtocolGuid              ## PRODUCES
+  gEdkiiUfsHostControllerProtocolGuid     ## PRODUCES
+  gEdkiiUfsHcPlatformProtocolGuid         ## PRODUCES
+
+[Depex]
+  TRUE
