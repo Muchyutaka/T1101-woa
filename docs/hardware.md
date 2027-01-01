@@ -52,10 +52,14 @@ the UEFI FD at `0x40000000` (`Resources/Configs/t1101.toml`); for `boot.img` v4
 | Scatter file | contains generic MTK EMMC and UFS layout blocks; NOT evidence of eMMC | [V] file content; storage type is UFS per above |
 | Morpheus T1101 port note "eMMC 512 byte blocks" | contradicts the owner statement + DTB UFS node; treated as stale | [V] contradiction noted |
 
-`PcdStorageIsEMMC` is `FALSE`. **No storage driver is included in this
-first-boot image** (MsdcDxe, EmmcDxe and SdDxe removed from APRIORI/DXE; no UFS
-driver added yet). The generic `DiskIoDxe` / `PartitionDxe` / `Fat` drivers
-remain but have no controller to bind to.
+`PcdStorageIsEMMC` is `FALSE`. MsdcDxe, EmmcDxe and SdDxe remain removed.
+The earlier display-only image had no UFS driver; the 2027-01-01 UFS test build
+adds an experimental `Mt6789UfsHcDxe` MMIO/DMA adapter plus EDK2
+`UfsPassThruDxe`, `ScsiBusDxe` and `ScsiDiskDxe`. It is intended for controller,
+LUN and GPT enumeration; the platform code contains no UFS write/format logic.
+`DiskIoDxe`, `PartitionDxe` and `Fat` are present, but BDS only reads during
+normal boot enumeration. The uncompressed FVMAIN volume was 99% full after this
+addition, so further drivers/apps may require removing unused applications.
 
 ## Memory map
 

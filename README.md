@@ -21,10 +21,12 @@ Windows boot and has not been flashed.
   log and BDS "Failed to Find an Operating System!" screen. The live
   framebuffer was `0xFE41A000`, vram size `0x1AC0000`, GOP stride 1216 px;
   RamManager reported the expected 8 GiB RAM span.
-- Next blocker: storage/block I/O. T1101 is UFS, but no UFS driver is included
-  yet; USB mass-storage support is also absent. ACPI, Windows drivers and
-  Windows deployment are later stages (reference: `SAN_Device_Itel_P13001L`,
-  `MT6789_ACPI`, `MT6789_Windows_Drivers`, `mt6789-mali-winarm64`, `SAN_I_Tools`).
+- Next blocker: on-device UFS enumeration. The current test build includes an
+  experimental MT6789 UFS HC adapter plus EDK2 UFS/SCSI/Block I/O stack; it has
+  not yet been hardware-tested. USB mass-storage host support remains absent.
+  ACPI, Windows drivers and Windows deployment are later stages (reference:
+  `SAN_Device_Itel_P13001L`, `MT6789_ACPI`, `MT6789_Windows_Drivers`,
+  `mt6789-mali-winarm64`, `SAN_I_Tools`).
 
 ## How it builds
 

@@ -70,22 +70,28 @@ exact error. Do not fall back to `fastboot flash boot_a` for this test.
 Expected on success (this is a Mu-Silicium DEBUG build):
 
 1. Black screen briefly, then readable Mu-Silicium DEBUG text starting with
-   `Project Silicium for TECNO MegaPad 11` and `T1101 FB region: ...`, followed
-   by the UEFI boot manager / setup menu at 1200×1920. The DEBUG text is drawn
-   directly to the framebuffer; the `T1101 FB ...` line reports the live OVL
-   address/pitch values. The DEBUG build is slow and inserts a delay on each
-   newline; leave it connected for up to two minutes before forcing a reboot.
-2. Power button should act as ENTER (MT6366 PMIC power key, verified in the
+   `Project Silicium for TECNO MegaPad 11`. The display path is verified: the
+   successful 2027-01-01 boot showed the logo and BDS text with framebuffer
+   `0xFE41A000` / vram `0x1AC0000` and GOP stride 1216 px.
+2. For the UFS test build, watch for:
+   `T1101 UFS HC: CAP=... VER=... IS=... HCS=... HCE=...`,
+   `T1101 UFS HC: adapter installed`,
+   `UfsPassThru Start`, `UFS LUN ... is enabled`, and PartitionDxe/BDS storage
+   messages. The DEBUG build is slow and inserts a delay on each newline; leave
+   it connected for up to two minutes before forcing a reboot.
+3. Power button should act as ENTER (MT6366 PMIC power key, verified in the
    stock DTB). Volume up and volume down are disabled: their key codes are not
    known from the stock DTB (see `docs/hardware.md`).
-3. The tablet restarts by holding Power. Nothing was written.
+4. The tablet restarts by holding Power. Nothing was written by the RAM boot.
 
 Possible outcomes to report:
 
 | What you see | Meaning |
 |---|---|
 | Text/menu on screen, Power works | Success for this stage; send a photo |
-| Logo/BDS then `Failed to Find an Operating System!` | **Expected for the current image:** UEFI works, but no UFS/USB storage driver is present, so no EFI system partition/file system is available |
+| UFS HC register line followed by `UFS LUN ... is enabled` and partition messages | Storage enumeration is working; photograph the full storage section |
+| `Ufs Host Controller Initialization Error`, timeout, or no UFS LUN | UFS hand-off/clock/PHY/DMA issue; photograph the `T1101 UFS HC` and `UfsPassThru` lines |
+| Logo/BDS then `Failed to Find an Operating System!` after UFS LUNs appear | UFS/Block I/O enumeration may work, but no supported/bootable EFI loader path was found |
 | Readable DEBUG text but no menu | GOP/BDS issue after early framebuffer console; photograph the last lines |
 | Backlight on, but text is diagonal/sheared/repeated | Stride mismatch; photograph the `T1101 FB ...` line so the raw pitch can be read |
 | Readable `Project Silicium` header, then `... not page aligned` / `Failed to Configure MMU` | A memory-map region length/address violates ArmMmuLib alignment; send the exact region start/length |
@@ -129,16 +135,15 @@ document it separately with that warning.
 
 ## 7. Unknowns this test is checking
 
-- Framebuffer base, vram size and stride: the static DTB values
-  `0x7E605000` / `0x01BE0000` are placeholder data. Current builds read the
-  live OVL/RDMA registers and FDT, but those runtime values have not yet been
-  confirmed from a readable screen. The expected aligned stride is 1216 px /
-  4864 B; the raw `T1101 FB ...` line will verify it.
+- Framebuffer base, vram size and stride are now functionally verified by the
+  successful logo/BDS boot: runtime FDT values were `0xFE41A000` / `0x1AC0000`,
+  GOP stride was 1216 px, and the display was readable.
 - DRAM/TEE layout: the low 64 MiB UEFI heap has no overlap with any address
   named in the stock DTB, but TEE/BL31 carveouts are not listed in the DTB.
 - Actual exception level (EL1/EL2) and whether GenieZone blocks SMP later.
 - Volume-up/down key mapping (kp@10010000 exists but has no hw-map in the DTB).
 - Whether LK's `fastboot boot` on this Morpheus port accepts Mu-Silicium's
   v4/gzip payload.
-- This image has no storage driver (UFS is not driven yet); storage access is
-  a later stage.
+- UFS enumeration is the current unknown: the HC/SCSI stack is present but has
+  not yet been tested on hardware. LUN layout, sector size, GPT/partition
+  visibility and read-only safety still need on-device confirmation.
