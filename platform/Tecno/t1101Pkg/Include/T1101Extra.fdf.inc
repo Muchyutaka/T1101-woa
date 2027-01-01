@@ -10,7 +10,7 @@
   INF MdeModulePkg/Application/BootManagerMenuApp/BootManagerMenuApp.inf
   INF PcBdsPkg/MsBootPolicy/MsBootPolicy.inf
 
-  FILE FREEFORM = PCD (gSiliciumPkgTokenSpaceGuid.PcdLogoFile) {
+  FILE FREEFORM = PCD (gOemPkgTokenSpaceGuid.PcdLogoFile) {
     SECTION RAW = SiliciumPkg/Include/Resources/BootLogo.bmp
     SECTION UI = "BootLogo.bmp"
   }
