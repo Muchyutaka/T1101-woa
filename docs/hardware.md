@@ -63,7 +63,7 @@ remain but have no controller to bind to.
 |---|---|---|
 | DRAM base | `0x40000000` | [V] `vendor_boot` DTB `/memory` |
 | `/memory` size in stock DTB | `0x40000000` (1 GiB) — placeholder, not real DRAM size | [V] value; [I] placeholder |
-| Real DRAM size | runtime-probed from EMI registers by Mu-Silicium `RamManagerLib` | [U] from ROM |
+| Real DRAM size | 8 GiB: RAM physical span `0x40000000`–`0x240000000`; `RamManagerDxe` mapped the free ranges around UEFI and the framebuffer | [V] on-screen RAM-manager ranges during the 2027-01-01 RAM boot; matches TECNO specs |
 | Reserved memory in stock DTB | one node: `/reserved-memory/ssmr-reserved-cma_memory`, `shared-dma-pool`, `size = 0x10000000` (256 MiB), `alignment = 0x01000000`, **no `reg`** | [V] |
 | TEE / BL31 / GenieZone carveout addresses | nodes `trusty/mtee`, `gz-main`, `nebula` exist but carry no addresses in the DTB | [U] |
 | Other reserved blocks (`mblock`) | not present in any ROM file extracted here | [U] |
@@ -75,8 +75,8 @@ remain but have no controller to bind to.
 | UEFI FD | `0x40000000` / `0x200000` | [I] matches `kernel_addr` and reference MT6789 layout; not proven on T1101 |
 | UEFI Stack | `0x40200000` / `0x40000` | [I] reference low-DRAM layout |
 | DXE Heap | `0x40280000` / `0x3C00000` (60 MiB) | [I] reference layout; does not overlap any address named in the stock DTB, but unknown TEE/BL31 carveouts could still collide — [U] |
-| Display Reserved | `0x7E605000` / `0x01BE0000` | **[U] unverified** — see Framebuffer below |
-| UFSHCI | `0x11270000` / `0x2300` | [V] DTB `ufshci@11270000` |
+| Display Reserved | static fallback `0x7E605000` / `0x01BE0000`; **runtime-verified** `0xFE41A000` / `0x1AC0000` | Static [U] placeholder; runtime values [V] from the on-screen UEFI log and consistent RAM range |
+| UFSHCI | DTB reg `0x11270000` / `0x2300`; UEFI MMU mapping rounded to `0x3000` | [V] DTB; mapping rounding required by ArmMmuLib |
 | MSDC-0 / MSDC-1 / tops | `0x11230000` `0x10000`, `0x11240000` `0x1000`, `0x11F50000`, `0x11EF0000` | [V] DTB `mmc@11230000`, `mmc@11240000` (MMIO only; no driver bound) |
 | GIC D / GIC R / TopCkGen / InfraCfgAO / Pinctrl / Watchdog / APMixed / PWRAP / EMI / OVL | as in `MemoryMapLib.c` | [V] DTB `reg` properties |
 
@@ -86,7 +86,10 @@ be assumed to live somewhere in DRAM at runtime. **[U]**
 
 ## Framebuffer and display
 
-**Framebuffer is unverified.** What the ROM actually shows:
+**The UEFI display path is now working as of build `390f5ca` / SHA-256
+`4a0848dd…2f8e`.** The runtime framebuffer address/size and 1216-pixel stride
+are functionally verified by readable UEFI text, the Project Silicium logo and
+the BDS screen. The static ROM values remain placeholders.
 
 - The stock DTB `/chosen` has `atag,videolfb-fb_base_h/l = 0x7E605000`,
   `atag,videolfb-vramSize = 0x01BE0000`, `atag,videolfb-fps = 6000`,
@@ -114,9 +117,24 @@ be assumed to live somewhere in DRAM at runtime. **[U]**
     [V user report] The DTB's UFSHCI `reg` size is `0x2300`; ArmMmuLib
     requires page-aligned mapping lengths. The next build rounds every memory
     region length up to 4 KiB (UFSHCI becomes `0x3000`).
-- **Stride / pitch is not in static ROM data.** MTK LK aligns the framebuffer
-  width to `MTK_FB_ALIGNMENT = 32` pixels (1200 → 1216; expected byte pitch
-  4864). [I from MTK LK/kernel sources; not read from this device]
+  - Build `390f5ca` / SHA-256 `4a0848dd…2f8e`: **UEFI DXE, GOP, logo, BDS and
+    RamManager ran successfully.** The photographed/transcribed on-screen
+    line was `T1101 FB region: base=FE41A000 len=0x1AC0000; OVL addr=0x0
+    pitch=0x0 srcsize=0x0`, followed by `T1101 GOP: 1200x1920,
+    PixelsPerScanLine=1216`. The logo and BDS text were visible, then BDS
+    reported `Failed to Find an Operating System!` because no storage/USB
+    controller driver is present. [V user transcript]
+- **Runtime framebuffer values are internally confirmed.**
+  `0xFE41A000 + 0x1AC0000 = 0xFFEDA000`; RamManager's final free-RAM range
+  starts at `0xFFEDA000`, exactly after the framebuffer reservation, and ends
+  at `0x240000000` (`0x40000000` + 8 GiB). Also,
+  `0x1AC0000 = 3 × (1216 × 1920 × 4) + 0x8000`, consistent with MTK's aligned
+  triple-buffer allocation. [V arithmetic consistency with on-screen ranges]
+- **Stride / pitch:** MTK LK aligns the framebuffer width to
+  `MTK_FB_ALIGNMENT = 32` pixels (1200 → 1216; byte pitch 4864). The raw OVL
+  pitch register read as zero in UEFI, so the build used the 1216-pixel
+  fallback; the readable logo/text functionally verifies that stride. [I
+  source alignment; V functional display result]
 - **Correct OVL pitch register is `0x14005044` (`OVL0 + 0x044`).** Upstream
   Linux, MediaTek's MT6789 kernel and the MT6768 `fbdiag` code all define
   `OVL_L0_PITCH = 0x044`; `0x034` is `OVL_L0_SRCKEY`. The community
@@ -136,15 +154,23 @@ be assumed to live somewhere in DRAM at runtime. **[U]**
   so `SimpleFbDxe` clears `OVL0_L0_CON` (`0x14005030`) bit 8 and sets constant
   alpha `0xFF`; the framebuffer debug text also uses opaque black cell
   backgrounds. [I from MTK OVL register documentation/community diagnostic]
-- **Runtime discovery in this build:** the UEFI reads the live framebuffer
-  address from **`OVL0_L0_ADDR` (`0x14005F40`)** — the register LK programmed —
-  with `RDMA0_MEM_ADDR` (`0x1400702C`) as a secondary source, plus
-  `OVL0_L0_PITCH` (`0x14005044`, byte stride) and `OVL0_L0_SRC_SIZE`
-  (`0x14005038`, `height<<16 | width`). If those are invalid it parses the live
-  LK-patched FDT (`x0` saved to scratch `0x43F00000`, fallback DTB
-  `0x47C80000`) for `atag,videolfb-fb_base_*` / `vramSize`; the static
-  `0x7E605000` entry is only a last-resort fallback. `SimpleFbDxe` prints the
-  selected region and raw OVL registers to the on-screen DEBUG log.
+- **Runtime discovery result:** in the successful boot, direct
+  `OVL0_L0_ADDR` / `PITCH` / `SRC_SIZE` and `RDMA0_MEM_ADDR` reads were zero
+  from UEFI. The FDT parser therefore supplied the real base/length
+  (`FE41A000` / `1AC0000`), either from the saved `x0` pointer or the
+  `0x47C80000` DTB mapping; the exact FDT source was not printed. Why OVL0
+  reads zero is unknown: the active layer may be `disp_ovl0_2l@14006000`, the
+  display register block may be in a different state after LK handoff, or the
+  path may be secured. A future diagnostic build should also dump OVL0_2L
+  (`0x14006000`) and RDMA0. The static `0x7E605000` entry is only a last-resort
+  fallback and is now known not to be the live address.
+- **GOP size note:** the source at commit `390f5ca` sets
+  `FrameBufferSize = 1200 × 1920 × 4 = 0x8CA000`. The video transcript lists
+  `0x8E8000`, which is instead the stride-aware visible size
+  `1216 × 1920 × 4`; the transcriber noted that some hex values were normalized
+  from neighboring values. Treat `0x8E8000` as likely transcription
+  normalization unless a clear photo of that line shows otherwise. The actual
+  reserved LK vram region is `0x1AC0000`.
 - Online specs (TECNO/GSMArena/Carisinyal): 8 GB LPDDR4X, **UFS 2.2**
   (128/256 GB), microSD slot, 1200×1920 IPS 90 Hz, 8000 mAh — consistent with
   the DTB/UFS-node evidence. [V for UFS node; online specs secondary]

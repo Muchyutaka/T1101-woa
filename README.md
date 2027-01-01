@@ -2,8 +2,10 @@
 
 First UEFI boot for **TECNO MegaPad 11 (T1101 / MediaTek MT6789 / Helio G99)**,
 built on [Project Silicium Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium).
-First step toward Windows 11 ARM64 on the tablet. **The image is untested on
-hardware.**
+First step toward Windows 11 ARM64 on the tablet. A RAM-only `fastboot boot`
+test reached UEFI DXE/GOP/BDS on hardware; it reports no operating system
+because this image intentionally has no UFS/storage driver. It is **not** a
+Windows boot and has not been flashed.
 
 > Safety: this repo is source-only for a RAM boot test (`fastboot boot`).
 > Nothing here flashes the tablet. ROM 2 (your data) must never be touched.
@@ -12,12 +14,17 @@ hardware.**
 ## Status
 
 - UEFI target `t1101Pkg` derived from upstream `Platforms/Xiaomi/stonePkg`
-  (same MT6789 SoC); every hardware value is either taken from the T1101 stock
-  firmware or marked UNVERIFIED in [docs/hardware.md](docs/hardware.md).
-- Goal of this stage: screen output (UEFI setup / debug text) and buttons,
-  then storage (T1101 is UFS; no storage driver is in this first-boot image).
-  ACPI, Windows drivers and Windows deployment are later stages (reference: `SAN_Device_Itel_P13001L`, `MT6789_ACPI`,
-  `MT6789_Windows_Drivers`, `mt6789-mali-winarm64`, `SAN_I_Tools`).
+  (same MT6789 SoC); hardware values are taken from the T1101 stock firmware,
+  runtime logs, or marked inferred/unknown in [docs/hardware.md](docs/hardware.md).
+- **Current milestone (2027-01-01):** build `390f5ca` / SHA-256
+  `4a0848dd…2f8e` booted from RAM to the Project Silicium logo, UEFI debug
+  log and BDS "Failed to Find an Operating System!" screen. The live
+  framebuffer was `0xFE41A000`, vram size `0x1AC0000`, GOP stride 1216 px;
+  RamManager reported the expected 8 GiB RAM span.
+- Next blocker: storage/block I/O. T1101 is UFS, but no UFS driver is included
+  yet; USB mass-storage support is also absent. ACPI, Windows drivers and
+  Windows deployment are later stages (reference: `SAN_Device_Itel_P13001L`,
+  `MT6789_ACPI`, `MT6789_Windows_Drivers`, `mt6789-mali-winarm64`, `SAN_I_Tools`).
 
 ## How it builds
 

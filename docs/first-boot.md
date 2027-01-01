@@ -85,6 +85,7 @@ Possible outcomes to report:
 | What you see | Meaning |
 |---|---|
 | Text/menu on screen, Power works | Success for this stage; send a photo |
+| Logo/BDS then `Failed to Find an Operating System!` | **Expected for the current image:** UEFI works, but no UFS/USB storage driver is present, so no EFI system partition/file system is available |
 | Readable DEBUG text but no menu | GOP/BDS issue after early framebuffer console; photograph the last lines |
 | Backlight on, but text is diagonal/sheared/repeated | Stride mismatch; photograph the `T1101 FB ...` line so the raw pitch can be read |
 | Readable `Project Silicium` header, then `... not page aligned` / `Failed to Configure MMU` | A memory-map region length/address violates ArmMmuLib alignment; send the exact region start/length |
