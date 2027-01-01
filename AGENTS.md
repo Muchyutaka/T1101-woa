@@ -27,11 +27,16 @@ These rules prevent bricking or permanent data/calibration loss:
    Do not substitute `fastboot flash` for a RAM-boot test.
 4. Never write, erase, format, or restore **ROM 2** or its data. While Main is
    active, ROM 2 partitions are named `r2_*`; while ROM 2 is active, Main
-   partitions are named `m2_*`.
-5. Do not flash or erase low-level/firmware partitions such as `preloader`,
-   `lk`, `tee`, `gz`, `vbmeta`, `nvram`, `nvdata`, `proinfo`, `persist`,
-   `protect1`, `protect2`, the partition table, or Morpheus metadata unless a
-   separate, explicit recovery plan exists and the device owner has approved it.
+   partitions are named `m2_*`. The device owner has stated that **Main's own
+   OS/app/user data is disposable** and does not need to be preserved; this
+   does not extend to ROM 2, shared calibration data, or low-level firmware.
+5. Do not flash or erase low-level/firmware/shared partitions such as
+   `preloader`, `lk`, `tee`, `gz`, `vbmeta`, `nvram`, `nvdata`, `proinfo`,
+   `persist`, `protect1`, `protect2`, the partition table, or Morpheus metadata
+   unless a separate, explicit recovery plan exists and the device owner has
+   approved it. Main OS partitions such as `boot`, `super`, and Main `userdata`
+   may be replaced for Windows deployment once the partition layout and exact
+   commands are documented.
 6. Do not run `fastboot -w`, `fastboot erase`, `oem rom wipe`, `oem rom erase`,
    SP Flash Tool format-all, or full-stock restore as part of normal bring-up.
 7. Never commit stock ROM contents, extracted proprietary blobs, dumps,
@@ -86,20 +91,24 @@ Storage access is staged:
    discovery, and read-only inspection.
 2. **After UFS works:** read-only mounting and file/boot-loader inspection.
 3. **Later Windows deployment:** writes, formatting, ESP creation, or partition
-   changes are allowed only after:
+   changes to Main's OS/data areas are allowed after:
    - the live UFS/GPT layout is documented;
-   - affected Main-side partitions are backed up off-device;
-   - ROM 2 and critical calibration partitions are protected;
-   - the exact commands and rollback are documented;
-   - the device owner explicitly approves that operation.
+   - ROM 2 and critical calibration/firmware partitions are protected;
+   - the exact commands, target partition names, and rollback are documented;
+   - the device owner confirms the destructive command immediately before it is
+     run.
+
+   A backup of Main user data is **not** required because the owner has said
+   Main data is disposable. A boot/rollback image for Main is still useful, and
+   ROM 2 data remains protected.
 
 Flashing is similarly staged:
 
-- RAM boot remains the default test mechanism.
-- Flashing Main's UEFI/boot partition may be considered later only with a
-  verified stock/rollback image, Main active, exact commands, and explicit
-  approval.
-- Flashing ROM 2, user data, calibration, or low-level firmware remains outside
+- RAM boot remains the default test mechanism during UEFI bring-up.
+- Flashing Main's UEFI/boot/OS partitions may be considered once UFS and the
+  partition layout are understood, with Main active, exact commands, and
+  immediate owner confirmation.
+- Flashing ROM 2, shared calibration, or low-level firmware remains outside
   normal development.
 
 ## 5. Build and reporting
