@@ -35,6 +35,14 @@ has not been flashed.
   `mnnoee/u-boot-mtk-g99`, Linux and EDK2 may be used as references for generic
   MT6789 blocks; board-specific T1101 values still require T1101 evidence. See
   [AGENTS.md](AGENTS.md).
+- **SAN_UEFI branch (`san-uefi`, separate from `main`):** pinned
+  `ahsanihlwn/SAN_UEFI` core `c3abd50` with a T1101 device tree (`san/`),
+  device name `TECNO MegaPad 11`, maintainer `Muchyutaka`. Stage 1 CI build
+  `53240695246` produced an **untested** `SAN-t1101.img` (749,568 B, SHA-256
+  `a9605154c9046e7afcc94c2d9758e00d3a4f191443ab381524e87ed9cd312a8a`);
+  see [docs/first-boot-san.md](docs/first-boot-san.md). Stage 1 has no UFS
+  driver; a read-only LUN 0–7 probe is committed but disabled pending a
+  hardware result.
 
 ## How it builds
 
