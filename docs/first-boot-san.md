@@ -1,72 +1,55 @@
-# SAN_UEFI Stage 1 — RAM test only (nothing is flashed)
+# SAN UEFI — RAM boot test (T1101)
 
-> Untested build. Only run this after the ROM 2 off-device backup described in
-> [first-boot.md](first-boot.md) exists. The device owner runs every tablet
-> command; no `cd` is needed — use the full location of the image file on your
-> PC from any folder. No `fastboot flash`, `fastboot erase`, `fastboot -w`, or
-> `oem rom` write command is used.
+Boots a test image from RAM **once**. **Nothing is flashed or written to UFS.**
+ROM 2 (`r2_*` while Main is active), calibration data, and low-level firmware
+are never touched.
 
-## 1. Check the device and active ROM (do this first)
+**No `cd`:** in every command below, replace `/path/to/SAN-t1101.img` with the
+full location where you saved the file on your PC (for example
+`~/Downloads/SAN-t1101.img`).
+
+## 1. Check the tablet
 
 ```bash
 fastboot devices
 fastboot oem rom list
 ```
 
-Continue **only** when `fastboot oem rom list` clearly shows **Main / ROM 1** as
-active. If it is unclear, stop and send the exact output. While Main is active,
-ROM 2 partitions are named `r2_*` and must never be written.
+**Continue only if `Main / ROM 1` is active.** If it is unclear, stop and send
+the output. Never write to `r2_*` partitions.
 
-## 2. Verify the SAN image
+## 2. Check the image
 
-Download the `t1101-san-uefi-untested` artifact from GitHub Actions run
-`53240695246` on branch `san-uefi`. Replace `/full/path/to/SAN-t1101.img`
-below with the actual location of the downloaded file on your PC (for example
-`~/Downloads/SAN-t1101.img`). **Do not `cd`** — just use its full path:
+Download artifact `t1101-san-uefi-untested` from GitHub Actions run
+`53240695246` (`san-uefi` branch), then check:
 
 ```bash
-sha256sum /full/path/to/SAN-t1101.img
-stat -c %s /full/path/to/SAN-t1101.img
+sha256sum /path/to/SAN-t1101.img
+stat -c %s /path/to/SAN-t1101.img
 ```
 
-Expected SHA-256 and size:
+Expected:
 
-```text
-a9605154c9046e7afcc94c2d9758e00d3a4f191443ab381524e87ed9cd312a8a
-749568 bytes
-```
+- Size: `749568` bytes
+- SHA-256: `a9605154c9046e7afcc94c2d9758e00d3a4f191443ab381524e87ed9cd312a8a`
 
-## 3. Boot from RAM once
-
-Again, use the full location of the file on your PC — no `cd`:
+## 3. Boot from RAM
 
 ```bash
-fastboot boot /full/path/to/SAN-t1101.img
+fastboot boot /path/to/SAN-t1101.img
 ```
 
-If `fastboot boot` returns an error, stop and send the exact error. Do **not**
-substitute `fastboot flash`.
+Do **not** use `fastboot flash`. If you get an error, stop and send the exact
+message.
 
-What this Stage 1 image contains:
+## 4. What you should see
 
-- Pinned `ahsanihlwn/SAN_UEFI` core `c3abd50` (latest `main` at build time),
-  Android boot header v4, BootShim, SAN I Single UI v2, built-in shell,
-  SMBIOS identity `TECNO MegaPad 11`, maintainer `Muchyutaka`.
-- T1101-verified static memory map (8 GiB RAM, 1200×1920 framebuffer at
-  `0xFE41A000`, GOP stride 1216 px via the aligned-stride SimpleFb patch).
-- No UFS/Block I/O driver yet (the read-only `UfsProbe` source is committed
-  but disabled).
+- SAN I setup UI / shell showing `TECNO MegaPad 11`, maintainer `Muchyutaka`.
+- `Failed to Find an Operating System!` is **expected** — Stage 1 has no UFS
+  driver yet, and Android is not an EFI-bootable OS.
+- Hold Power ~10 s (or `fastboot reboot`) to return to Android.
 
-Expected result at this stage: the SAN I UI or shell appears; BDS may report
-`Failed to Find an Operating System!` because Android is not an EFI-bootable OS
-and SAN Stage 1 has no UFS driver. That is **not** a failure of Stage 1.
+## 5. Send back
 
-Power off/on by holding Power for ~10 s (or `fastboot reboot`) to return to
-Morpheus/Android. Nothing was written to storage.
-
-## 4. What to send back
-
-- Photo(s) of the screen (including a black screen: note whether backlight is on).
-- Full terminal output of `fastboot devices`, `fastboot oem rom list`, and
-  `fastboot boot`.
-- Whether the SAN I UI / shell / Setup screen appears and whether Power works.
+- Photo of the screen (a black screen is useful too: note if the backlight is on).
+- Exact output of `fastboot oem rom list` and `fastboot boot`.
