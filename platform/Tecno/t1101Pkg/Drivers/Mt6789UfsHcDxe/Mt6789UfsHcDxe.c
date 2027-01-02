@@ -860,6 +860,12 @@ MtkUfsOpenClocks (
 }
 
 STATIC
+VOID
+MtkUfsHostReset (
+  VOID
+  );
+
+STATIC
 EFI_STATUS
 MtkUfsEnableHce (
   VOID
