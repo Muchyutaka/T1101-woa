@@ -2,8 +2,9 @@
 
 > Untested build. Only run this after the ROM 2 off-device backup described in
 > [first-boot.md](first-boot.md) exists. The device owner runs every tablet
-> command; no `fastboot flash`, `fastboot erase`, `fastboot -w`, or `oem rom`
-> write command is used.
+> command; no `cd` is needed (run these commands from any folder), and no
+> `fastboot flash`, `fastboot erase`, `fastboot -w`, or `oem rom` write command
+> is used.
 
 ## 1. Check the device and active ROM (do this first)
 
