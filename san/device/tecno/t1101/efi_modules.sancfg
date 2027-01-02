@@ -42,6 +42,8 @@ name        = "T1101UfsDxe"
 category    = "Storage"
 kind        = "dxe_inf"
 source      = "T1101Pkg/Drivers/T1101UfsDxe/T1101UfsDxe.inf"
-enabled     = true
+# Temporarily disabled for the first display-isolation boot after the
+# SimpleFb multi-layer overrun fix. Re-enable once GOP/UI is visible.
+enabled     = false
 library_overrides = { "DmaLib" = "EmbeddedPkg/Library/NonCoherentDmaLib/NonCoherentDmaLib.inf" }
 description = "Read-only T1101 UFS BlockIo driver with dynamic LUN/geometry discovery."
