@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# SAN_UEFI — Active Board Configuration for T1101
+
+[board]
+device_tree   = "device/tecno/t1101"
+device_name   = "TECNO MegaPad 11"
+codename      = "t1101"
+manufacturer  = "TECNO"
+soc           = "mt6789"
+maintainer    = "Muchyutaka"
+release_date  = "01/02/2027"
+
+[build]
+revision      = "001"
+target        = "RELEASE"
+toolchain     = "CLANG38"
+winpe_profile = "boot_critical"

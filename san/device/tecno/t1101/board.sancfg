@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# SAN_UEFI Device Tree — TECNO MegaPad 11 (T1101 / MT6789)
+#
+# All values are derived from T1101 stock firmware / DTB and live Mu-Silicium
+# RAM-boot logs; see docs/hardware.md. Unknown values are not invented here.
+
+[board]
+device_name      = "TECNO MegaPad 11"
+codename         = "t1101"
+manufacturer     = "TECNO"
+family           = "MT6789"
+soc              = "mt6789"
+maintainer       = "Muchyutaka"
+release_date     = "01/02/2027"
+platform_guid    = "F4B9D2A0-1D8E-4C7F-9A31-6E2B84C55D77"
+port_status      = "bringup-untested"
+
+[memory]
+# [V] T1101 live RAM: 0x40000000..0x240000000 (8 GiB), FB at 0xFE41A000.
+ram_base         = 0x40000000
+ram_size         = 0x200000000
+fd_base          = 0x40000000
+fd_size          = 0x00700000
+info_base        = 0x40700000
+info_size        = 0x00010000
+stack_base       = 0x40710000
+stack_size       = 0x00040000
+vector_base      = 0x40750000
+vector_size      = 0x00010000
+uefi_pool_base   = 0x40800000
+uefi_pool_size   = 0x07800000
+memory_map_mode  = "static_table"
+
+[display]
+# [V] Live FDT fb_base=0xFE41A000, 1200x1920, 32-bit BGRX, aligned stride 1216 px.
+mode             = "static_simplefb"
+panel_width      = 1200
+panel_height     = 1920
+fb_base          = 0xFE41A000
+direct_gop       = true
+ui_orientation   = "landscape"
+shell_density    = "120x37"
+
+[boot_image]
+header_version      = 4
+page_size           = 4096
+compression         = "gzip"
+partition_limit_mb  = 64
+bootshim_mode       = "simple_reloc"
+arm64_text_offset   = 0x0
+arm64_flags         = 0xa
+output_name         = "boot-SAN-I-t1101.img"
+
+[san_ui]
+ui_version          = 2
+builtin_shell       = true
+setup_default       = true
+splash_enabled      = true
+autoboot_enabled    = false
+boot_timeout_sec    = 3
+volume_up_hotkey    = false
+usb_console         = false
+nvram_mode          = "auto_gpt_esp_ram"
+
+[smbios]
+bios_release_date   = "01/02/2027"
+system_manufacturer = "TECNO"
+system_product      = "MegaPad 11"
+system_version      = "SAN I"
+chassis_type        = 30
+cpu_version         = "MediaTek(TM) HG99U @ 2.20GHz"
+
+[storage]
+type         = "ufs"
+sector_bytes = 4096
+
+[edk2]
+prepi_inf                 = "SanCorePkg/PrePi/PrePi.inf"
+platform_boot_manager_lib = "SanCorePkg/Library/SanBootManagerLib/SanBootManagerLib.inf"

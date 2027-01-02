@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# T1101 static_table memory map; all regions are disjoint and inside 8 GiB RAM.
+
+[[region]]
+name = "UEFI FD"
+base = 0x40000000
+size = 0x00700000
+hob_option = "AddMem"
+resource_type = "SYS_MEM"
+resource_attribute = "SYS_MEM_CAP"
+memory_type = "BsCode"
+arm_attributes = "WRITE_BACK"
+
+[[region]]
+name = "UEFI Stack"
+base = 0x40710000
+size = 0x00040000
+hob_option = "AddMem"
+resource_type = "SYS_MEM"
+resource_attribute = "SYS_MEM_CAP"
+memory_type = "BsData"
+arm_attributes = "WRITE_BACK"
+
+[[region]]
+name = "UEFI Pool"
+base = 0x40800000
+size = 0x07800000
+hob_option = "AddMem"
+resource_type = "SYS_MEM"
+resource_attribute = "SYS_MEM_CAP"
+memory_type = "Conv"
+arm_attributes = "WRITE_BACK"

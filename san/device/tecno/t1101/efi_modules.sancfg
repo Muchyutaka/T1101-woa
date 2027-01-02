@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# T1101 minimal SAN UEFI bring-up manifest (Stage 1: core + SMBIOS).
+# UFS/SCSI/BlockIo and ACPI modules will be added after Stage 1 boots.
+
+[san_manifest]
+schema = 2
+target = "tecno/t1101"
+notes  = "Minimal T1101 SAN I bring-up using SAN Core SMBIOS identity."
+
+[[module]]
+name        = "SanSmbiosIdentityDxe"
+category    = "Core"
+kind        = "dxe_inf"
+source      = "SanCorePkg/Drivers/SanSmbiosDxe/SanSmbiosDxe.inf"
+enabled     = true
+description = "Publishes SAN I SMBIOS Type 0/1/2/3 from board.sancfg."
