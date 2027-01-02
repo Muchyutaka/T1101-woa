@@ -65,7 +65,7 @@ nvram_mode          = "auto_gpt_esp_ram"
 [smbios]
 bios_release_date   = "01/02/2027"
 system_manufacturer = "TECNO"
-system_product      = "MegaPad 11"
+system_product      = "TECNO MegaPad 11"
 system_version      = "SAN I"
 chassis_type        = 30
 cpu_version         = "MediaTek(TM) HG99U @ 2.20GHz"
