@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Add 4 KB PE section alignment to SAN_UEFI SanCorePkg PrePi.
+"""Give SAN_UEFI SEC/PrePi 4 KiB ELF/PE section alignment.
 
-GenFw rejects a SEC module larger than 1 MiB unless its PE sections are
-4 KiB aligned. Upstream SAN_UEFI applies -z common-page-size=0x1000 only to
-DXE components; this source-only idempotent patch extends it to SEC PrePi.
+GenFw converts ADRP relocations to ADR when PE section alignment < 4 KiB;
+SanCommonPrePi exceeds 1 MiB, so that conversion fails with:
+  "due to its size (> 1 MB), this module requires 4 KB section alignment."
+The upstream DSC grants 4 KiB alignment only to DXE_CORE/DXE_DRIVER/etc,
+not to SEC. This source-only idempotent patch adds a SEC-scoped linker flag
+with -z max-page-size=0x1000 so lld emits 4 KiB-aligned ELF sections.
 """
 from pathlib import Path
 import sys
@@ -12,7 +15,7 @@ MARKER = b"T1101_PREPI_4K_ALIGN"
 
 def main() -> int:
     if len(sys.argv) != 2:
-        print(f"usage: {sys.argv[0]} <PrePi.inf>", file=sys.stderr)
+        print(f"usage: {sys.argv[0]} <tools/san_codegen.py>", file=sys.stderr)
         return 2
     path = Path(sys.argv[1])
     data = path.read_bytes()
@@ -21,17 +24,26 @@ def main() -> int:
         return 0
 
     eol = b"\r\n" if b"\r\n" in data else b"\n"
-    old = b"[BuildOptions.AARCH64]" + eol + b"  GCC:*_*_*_CC_FLAGS = -Werror -Wno-error=unused-function"
+    old = (
+        b'        "[BuildOptions.common]",' + eol
+        + b'        f"  GCC:*_*_*_CC_FLAGS = {\' \'.join(extra_cc_flags)}",' + eol
+        + b'        "",' + eol
+        + b'        "[LibraryClasses.common]",'
+    )
     new = (
-        old
-        + eol
-        + b"  *_*_*_DLINK_FLAGS = -z common-page-size=0x1000 # T1101_PREPI_4K_ALIGN"
+        b'        "[BuildOptions.common]",' + eol
+        + b'        f"  GCC:*_*_*_CC_FLAGS = {\' \'.join(extra_cc_flags)}",' + eol
+        + b'        "",' + eol
+        + b'        "[BuildOptions.common.EDKII.SEC]",' + eol
+        + b'        "  *_*_*_DLINK_FLAGS = -z max-page-size=0x1000 -z common-page-size=0x1000 # T1101_PREPI_4K_ALIGN",' + eol
+        + b'        "",' + eol
+        + b'        "[LibraryClasses.common]",'
     )
     if old not in data:
-        print("could not find SAN PrePi BuildOptions.AARCH64", file=sys.stderr)
+        print("could not find SAN codegen [BuildOptions.common] block", file=sys.stderr)
         return 1
     path.write_bytes(data.replace(old, new, 1))
-    print(f"patched SAN PrePi 4 KiB alignment in {path}")
+    print(f"patched SAN SEC 4 KiB alignment in {path}")
     return 0
 
 if __name__ == "__main__":
