@@ -11,6 +11,11 @@ pattern:
   * blue band              -> HOB list initialized;
   * full red/green/blue + checkerboard -> MemoryPeim/MMU completed.
 
+The scanout address/pitch are read from the live OVL0/RDMA0 registers, using
+the same source as the proven Mu T1101 port.  The hardcoded Android DT frame
+buffer is only a fallback; fastboot's LK scanout need not equal the address
+reported after Android boots.
+
 It also stops PrePiMain from relocating the HOB free-top to the fabricated
 stack address: the assembly stack remains at PcdPrePiStackBase while the HOB
 arena is the UEFI pool.
@@ -22,36 +27,81 @@ MARKER = b"T1101_PREPI_STAGE_DIAG"
 ASM_MARKER = b"T1101_ASM_ENTRY_MARK"
 
 C_HELPERS = r'''/* T1101_PREPI_STAGE_DIAG */
+STATIC UINT64
+T1101EarlyFramebufferBase (
+  VOID
+  )
+{
+  /* Same live-scanout discovery as the proven Mu T1101 MemoryMap/SimpleFb. */
+  UINT32  OvlAddr;
+  UINT32  RdmaAddr;
+
+  OvlAddr  = *(volatile UINT32 *)(UINTN)0x14005F40ULL; /* OVL0_L0_ADDR */
+  RdmaAddr = *(volatile UINT32 *)(UINTN)0x1400702CULL; /* RDMA0_MEM_ADDR */
+
+  if ((OvlAddr >= 0x40000000U) && (OvlAddr != 0xFFFFFFFFU)) {
+    return (UINT64)OvlAddr;
+  }
+
+  if ((RdmaAddr >= 0x40000000U) && (RdmaAddr != 0xFFFFFFFFU)) {
+    return (UINT64)RdmaAddr;
+  }
+
+  /* Android runtime DT value; last-resort fallback. */
+  return 0xFE41A000ULL;
+}
+
+STATIC UINTN
+T1101EarlyPitchBytes (
+  VOID
+  )
+{
+  UINT32  Pitch;
+
+  Pitch = (*(volatile UINT32 *)(UINTN)(0x14005044ULL) & 0xFFFFU);
+  if ((Pitch >= (1200U * 4U)) && (Pitch <= (1920U * 4U)) &&
+      ((Pitch & 0x3U) == 0)) {
+    return (UINTN)Pitch;
+  }
+
+  return 1216U * 4U; /* MTK 32-pixel aligned 1200x1920 panel. */
+}
+
 STATIC VOID
 T1101StageBand (
   IN UINTN   Stage,
   IN UINT32  Color
   )
 {
-  /* Live LK scanout: 0xFE41A000, 1200x1920 visible, MTK stride 1216 px.
-     A8R8G8B8 word 0x00RRGGBB in little-endian memory is B,G,R,X. */
-  volatile UINT32  *Fb;
-  UINTN             Top;
-  UINTN             Y;
-  UINTN             X;
-  CONST UINTN       Stride = 1216U;
-  CONST UINTN       BandHeight = 150U;
+  volatile UINT32  *Row;
+  UINT64             FbBase;
+  UINTN              Pitch;
+  UINTN              Top;
+  UINTN              Y;
+  UINTN              X;
+  CONST UINTN        WidthWords = 1200U;
+  CONST UINTN        BandHeight = 150U;
 
   Top = Stage * 170U;
   if ((Top + BandHeight) > 1920U) {
     return;
   }
 
-  Fb = (volatile UINT32 *)(UINTN)0xFE41A000ULL;
+  FbBase = T1101EarlyFramebufferBase ();
+  Pitch  = T1101EarlyPitchBytes ();
+
   for (Y = 0; Y < BandHeight; Y++) {
-    for (X = 0; X < Stride; X++) {
-      Fb[(Top + Y) * Stride + X] = Color;
+    Row = (volatile UINT32 *)(UINTN)(
+            FbBase + ((Top + Y) * Pitch)
+            );
+    for (X = 0; X < WidthWords; X++) {
+      Row[X] = Color;
     }
   }
 
   WriteBackDataCacheRange (
-    (VOID *)(UINTN)(0xFE41A000ULL + (Top * Stride * 4U)),
-    BandHeight * Stride * 4U
+    (VOID *)(UINTN)(FbBase + (Top * Pitch)),
+    BandHeight * Pitch
     );
 }
 
@@ -60,15 +110,24 @@ T1101EarlyFramebufferDiag (
   VOID
   )
 {
-  volatile UINT32  *Fb;
-  UINTN             Y;
-  UINTN             X;
-  UINT32            Color;
+  volatile UINT32  *Row;
+  UINT64             FbBase;
+  UINTN              Pitch;
+  UINTN              StrideWords;
+  UINTN              Y;
+  UINTN              X;
+  UINT32             Color;
 
-  Fb = (volatile UINT32 *)(UINTN)0xFE41A000ULL;
+  FbBase      = T1101EarlyFramebufferBase ();
+  Pitch       = T1101EarlyPitchBytes ();
+  StrideWords = Pitch / 4U;
+  if ((StrideWords < 1200U) || (StrideWords > 2048U)) {
+    StrideWords = 1216U;
+  }
 
-  for (Y = 0; Y < 1920; Y++) {
-    for (X = 0; X < 1216U; X++) {
+  for (Y = 0; Y < 1920U; Y++) {
+    Row = (volatile UINT32 *)(UINTN)(FbBase + (Y * Pitch));
+    for (X = 0; X < StrideWords; X++) {
       if (Y < 160U) {
         Color = 0x00FF0000U; /* red   */
       } else if (Y < 320U) {
@@ -82,11 +141,11 @@ T1101EarlyFramebufferDiag (
                 0x00242428U : 0x00101014U;
       }
 
-      Fb[(Y * 1216U) + X] = Color;
+      Row[X] = Color;
     }
   }
 
-  WriteBackDataCacheRange ((VOID *)(UINTN)0xFE41A000ULL, 1920U * 1216U * 4U);
+  WriteBackDataCacheRange ((VOID *)(UINTN)FbBase, 1920U * Pitch);
 }
 
 '''
@@ -178,8 +237,17 @@ ASM_ROUTINE = r'''
 /* T1101_ASM_ENTRY_MARK: earliest possible visible reset marker. */
 .balign 16
 T1101AsmEntryMark:
-  movz    x1, #0xA000
-  movk    x1, #0xFE41, lsl #16
+  /* Read OVL0_L0_ADDR (0x14005F40); fall back to the Android DT FB. */
+  movz    x8, #0x5F40
+  movk    x8, #0x1400, lsl #16
+  ldr     w9, [x8]
+  movz    x10, #0x4000, lsl #16
+  cmp     w9, w10
+  b.hs    4f
+  movz    x9, #0xA000
+  movk    x9, #0xFE41, lsl #16
+4:
+  mov     x1, x9
   mov     w2, #0x00FF0000
   movz    x3, #0x3A00       /* 1216 * 120 = 0x23A00 pixels */
   movk    x3, #0x2, lsl #16
@@ -194,8 +262,7 @@ T1101AsmEntryMark:
   mov     x5, #4
   lsl     x5, x5, x4
   sub     x6, x5, #1
-  movz    x7, #0xA000
-  movk    x7, #0xFE41, lsl #16
+  mov     x7, x9
   bic     x7, x7, x6
 2:
   dc      cvau, x7
