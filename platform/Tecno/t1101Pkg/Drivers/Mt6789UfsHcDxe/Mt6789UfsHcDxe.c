@@ -398,7 +398,6 @@ MtkUfsQuiesceListsForHandOff (
     }
   }
 
-  MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_IS), 0xFFFFFFFF);
 
   DEBUG ((
     DEBUG_WARN,
@@ -415,15 +414,7 @@ MtkUfsQuiesceListsForHandOff (
   // Disable interrupts; LK's interrupt handler is gone after hand-off.
   MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_IE), 0);
 
-  // If a doorbell is still pending, ask the controller to clear those slots.
-  if (UtrlDbr != 0) {
-    MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_UTRLCLR), UtrlDbr);
-  }
-
-  if (UtmrlDbr != 0) {
-    MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_UTMRLCLR), UtmrlDbr);
-  }
-
+  // JESD223: stop the lists before touching UTRLCLR/UTMRLCLR.
   MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_UTRLRSR), 0);
   MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_UTMRLRSR), 0);
 
@@ -435,6 +426,15 @@ MtkUfsQuiesceListsForHandOff (
     }
 
     MicroSecondDelay (1);
+  }
+
+  // Only clear pending doorbells once the lists are stopped.
+  if (UtrlDbr != 0) {
+    MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_UTRLCLR), UtrlDbr);
+  }
+
+  if (UtmrlDbr != 0) {
+    MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_UTMRLCLR), UtmrlDbr);
   }
 
   DEBUG ((
@@ -859,17 +859,25 @@ MtkUfsPlatformCallback (
       }
 
       //
-      // EDK2 has just reset HCE, so its link state is gone and its request
-      // list base addresses must be reprogrammed.  Do NOT reset the UFS
-      // device here; T1101's LK already initialized it, and an SMC device
-      // reset made link detection fail.  Let EDK2 issue DME_LINKSTARTUP.
+      // LK normally hands us a live UniPro link (HCS.DP=1).  Never clear
+      // HCE on MT6789, and do not reset the device: both can permanently
+      // break the controller.  Keep the link and let EDK2 program its own
+      // request lists.
       //
+      Val = MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_HCS));
+      if ((Val & BIT0) != 0) {
+        if (mMtkUfsHcPlatformProtocolPtr != NULL) {
+          mMtkUfsHcPlatformProtocolPtr->SkipLinkStartup = TRUE;
+        }
+        DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: HCS.DP=1, preserving live LK link\n"));
+        return EFI_SUCCESS;
+      }
+
       if (mMtkUfsHcPlatformProtocolPtr != NULL) {
         mMtkUfsHcPlatformProtocolPtr->SkipLinkStartup = FALSE;
       }
 
-      DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: PreLinkStartup HCS=0x%08x, starting link\n",
-              MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_HCS))));
+      DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: PreLinkStartup HCS=0x%08x, starting link\n", Val));
 
       MtkUfsDmeSet (DriverIntf, VS_UNIPROPOWERDOWNCONTROL, 0);
 
@@ -919,8 +927,8 @@ STATIC EDKII_UFS_HC_PLATFORM_PROTOCOL  mMtkUfsHcPlatformProtocol = {
   MtkUfsOverrideHcInfo,
   MtkUfsPlatformCallback,
   EdkiiUfsCardRefClkFreq26Mhz,
-  FALSE, // Reset HCE so EDK2 owns the controller/list state
-  FALSE  // Issue DME_LINKSTARTUP after the HCE reset
+  TRUE,  // Never clear HCE on MT6789
+  FALSE  // Dynamic: skip link startup when DP=1
 };
 
 STATIC
@@ -941,7 +949,8 @@ MtkUfsOnExitBootServices (
   MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_UTMRLRSR), 0);
   MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_UTRLRSR), 0);
   MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_IE), 0);
-  MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_IS), 0xFFFFFFFF);
+  // Do not write a wide IS mask here: on MT6789 it can kill the doorbell
+  // state machine that Windows storufs takes over.
   MemoryFence ();
 }
 
