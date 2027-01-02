@@ -96,6 +96,9 @@
 #define REG_INFRA_CG3_STA                0x100010C8U
 #define UFS_CG2_BITS                     (BIT11 | BIT12 | BIT13 | BIT28 | BIT29 | BIT30)
 #define UFS_CG3_BITS                     BIT5
+#define REG_TOPCK_CFG12                  0x100000D0U
+#define REG_TOPCK_CFG12_CLR              0x100000D8U
+#define TOPCK_UFS_SEL_PDN                (BIT31 | BIT23)
 
 //
 // UniPro / MediaTek DME MIB attributes
@@ -834,6 +837,11 @@ MtkUfsOpenClocks (
 {
   UINT32  Val;
 
+  Val = MmioRead32 (REG_TOPCK_CFG12);
+  if ((Val & TOPCK_UFS_SEL_PDN) != 0) {
+    MmioWrite32 (REG_TOPCK_CFG12_CLR, Val & TOPCK_UFS_SEL_PDN);
+  }
+
   Val = MmioRead32 (REG_INFRA_CG2_STA);
   if ((Val & UFS_CG2_BITS) != 0) {
     MmioWrite32 (REG_INFRA_CG2_CLR, Val & UFS_CG2_BITS);
@@ -845,8 +853,10 @@ MtkUfsOpenClocks (
   }
 
   MicroSecondDelay (10);
-  DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: UFS clock gates CG2=0x%08x CG3=0x%08x\n",
-          MmioRead32 (REG_INFRA_CG2_STA), MmioRead32 (REG_INFRA_CG3_STA)));
+  DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: UFS clocks CFG12=0x%08x CG2=0x%08x CG3=0x%08x\n",
+          MmioRead32 (REG_TOPCK_CFG12),
+          MmioRead32 (REG_INFRA_CG2_STA),
+          MmioRead32 (REG_INFRA_CG3_STA)));
 }
 
 STATIC
@@ -1074,9 +1084,9 @@ MtkUfsPlatformCallback (
         MtkUfsDmeSet (DriverIntf, VS_DEBUGCLOCKENABLE, Val);
       }
 
-      MtkUfsSwitchToHighSpeedMode (DriverIntf);
-
-      DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: PostLinkStartup done\n"));
+      // Keep PWM-G1 during EDK2 bring-up.  Windows storufs performs the
+      // MediaTek high-speed power-mode switch itself once the link is stable.
+      DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: PostLinkStartup done (PWM-G1)\n"));
       return EFI_SUCCESS;
 
     default:
