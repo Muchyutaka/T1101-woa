@@ -24,3 +24,15 @@ kind        = "dxe_inf"
 source      = "T1101Pkg/Applications/UfsProbe/UfsProbe.inf"
 enabled     = false
 description = "Read-only T1101 UFSHCI 2.0 LUN/geometry probe (no reset, no writes)."
+
+# Stage 3: read-only UFS BlockIo for all responding LUNs. Discovers block size
+# and last LBA from READ CAPACITY10 (no Itel constants); writes always return
+# EFI_WRITE_PROTECTED. Reuses LK's active UFS link.
+[[module]]
+name        = "T1101UfsDxe"
+category    = "Storage"
+kind        = "dxe_inf"
+source      = "T1101Pkg/Drivers/T1101UfsDxe/T1101UfsDxe.inf"
+enabled     = true
+library_overrides = { "DmaLib" = "EmbeddedPkg/Library/NonCoherentDmaLib/NonCoherentDmaLib.inf" }
+description = "Read-only T1101 UFS BlockIo driver with dynamic LUN/geometry discovery."

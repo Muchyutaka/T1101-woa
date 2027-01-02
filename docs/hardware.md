@@ -47,8 +47,9 @@ the UEFI FD at `0x40000000` (`Resources/Configs/t1101.toml`); for `boot.img` v4
 |---|---|---|
 | Storage type | **UFS** | [V] owner statement; `vendor_boot` DTB node `/soc/ufshci@11270000` (`compatible = mediatek,mt8183-ufshci`, `reg = 0x11270000 + 0x2300`, IRQ `0x89`, clocks `ufs/ufs_mp/unipro_tick/unipro_sys/ufs_aes/ufs_ck`, `vcc-supply`); `fstab.mt6789` uses `sysfs_path=/sys/devices/platform/soc/11270000.ufshci`; `lk.img` contains `/soc/ufshci@11270000` and UFS driver/strings |
 | UFS host base / size | `0x11270000` / `0x2300` | [V] DTB `reg` |
-| UFS logical sector size / LUN layout | not read from the device | [U] (do not assume 4Kn or 512 B until the live UFS descriptor is read) |
-| Live partition table (with Morpheus split) | not read | [U] — read from the tablet before any storage work |
+| UFS logical sector size / LUN layout | **4096 B logical + physical (`4Kn`)**; LUN 0 = 4 MiB (`sda`), LUN 1 = 4 MiB (`sdb`), **LUN 2 = 238.34 GiB data LUN (`sdc`, 78 partitions)** | [V] live ADB sysfs `/sys/block/sd*/queue`, SCSI target `0:0:0:{0,1,2}` |
+| UFS chip / IRQ | SK hynix `HN8T162EHKX041` rev `A003`; Linux IRQ `169` = DTB SPI `0x89` + 32 | [V] live ADB `vendor/model/rev`, `/proc/interrupts` |
+| Live partition table (with Morpheus split) | captured read-only via `/dev/block/by-name` and `/proc/partitions`; Main active: `boot_a=sdc69`, `super=sdc77`, `userdata=sdc78`; ROM 2: `m2_boot=sdc33`, `m2_super=sdc63`, `m2_userdata=sdc67` | [V] live ADB; raw GPT not dumped |
 | Scatter file | contains generic MTK EMMC and UFS layout blocks; NOT evidence of eMMC | [V] file content; storage type is UFS per above |
 | Morpheus T1101 port note "eMMC 512 byte blocks" | contradicts the owner statement + DTB UFS node; treated as stale | [V] contradiction noted |
 
@@ -64,6 +65,27 @@ write/format application is included. `DiskIoDxe`, `PartitionDxe` and `Fat`
 are present, but normal BDS enumeration is read-only. The uncompressed FVMAIN
 volume was about 99% full after this addition, so further drivers/apps may
 require removing unused applications.
+
+### Live ADB evidence (2027-01-02, read-only KernelSU shell)
+
+Commands were limited to `getprop`, `cat /proc/...`, `ls`, sysfs reads and
+`adb pull /sys/firmware/fdt`; no partition reads/writes, remount or reboot.
+Raw captures (including the live FDT) stay outside this repository in
+`stock/runtime-20270102/` because they may contain device identifiers.
+
+- Running ROM: **Main / ROM 1** — `/data` is `dm-51 -> sdc78` (`userdata`),
+  and Main `super -> sdc77`. `m2_*` ROM 2 partitions exist but are unmounted.
+- `/proc/iomem` real RAM spans include `0x48402000-0x6fffffff`; the SAN UEFI
+  island `0x52000000-0x5A000000` lies inside it. Nearby reservations to avoid:
+  `aee_lk 0x50700000-0x50efffff`, Android initrd `0x66f00000-0x69b35fff`,
+  TEE `0x70000000-0x75ffffff`, framebuffer `0xfe419000-0xffff6fff`.
+- Live FDT `reserved-memory` now carries addresses (the stock file only had
+  one un-addressed node): TEE `0x70000000+0x6000000`, BL31
+  `0x48200000+0x200000`, GZ `0x7ec00000+0x1200000`, SSPM `0x9fe70000`,
+  MCUPM `0x7fea0000`, modem chunks at `0x8c000000/0x8e000000/0xde000000…`,
+  and `mblock-15-framebuffer 0xfe41a000+0x1bdd000`.
+- A 16 GiB microSD/MMC is attached at `mmc@11240000` (`mmcblk0`, 512 B); it is
+  separate from UFS and must not be confused with internal storage.
 
 ## Memory map
 

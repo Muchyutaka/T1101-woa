@@ -1,9 +1,14 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-# T1101 static_table memory map; all regions are disjoint and inside 8 GiB RAM.
+# T1101 (MT6789) static memory/MMIO map for SAN_UEFI.
+#
+# UEFI island addresses match board.sancfg and lie inside the T1101 RAM bank
+# 0x47D00000-0xFE41A000 reported by the stock RAM manager. MMIO bases/sizes and
+# the runtime framebuffer come from T1101 stock DTB / live register reads and
+# from the hardware-verified Mu-Silicium T1101 MemoryMapLib table.
 
 [[region]]
 name = "UEFI FD"
-base = 0x40000000
+base = 0x52000000
 size = 0x00700000
 hob_option = "AddMem"
 resource_type = "SYS_MEM"
@@ -12,8 +17,18 @@ memory_type = "BsCode"
 arm_attributes = "WRITE_BACK"
 
 [[region]]
+name = "Boot Info"
+base = 0x52700000
+size = 0x00010000
+hob_option = "AddMem"
+resource_type = "SYS_MEM"
+resource_attribute = "SYS_MEM_CAP"
+memory_type = "BsData"
+arm_attributes = "WRITE_BACK"
+
+[[region]]
 name = "UEFI Stack"
-base = 0x40710000
+base = 0x52710000
 size = 0x00040000
 hob_option = "AddMem"
 resource_type = "SYS_MEM"
@@ -22,11 +37,217 @@ memory_type = "BsData"
 arm_attributes = "WRITE_BACK"
 
 [[region]]
+name = "CPU Vectors"
+base = 0x52750000
+size = 0x00010000
+hob_option = "AddMem"
+resource_type = "SYS_MEM"
+resource_attribute = "SYS_MEM_CAP"
+memory_type = "BsData"
+arm_attributes = "WRITE_BACK"
+
+[[region]]
 name = "UEFI Pool"
-base = 0x40800000
+base = 0x52800000
 size = 0x07800000
 hob_option = "AddMem"
 resource_type = "SYS_MEM"
 resource_attribute = "SYS_MEM_CAP"
 memory_type = "Conv"
 arm_attributes = "WRITE_BACK"
+
+# Runtime framebuffer: live FDT mblock-15-framebuffer reg 0xFE41A000 +
+# 0x1BDD000 (iomem reserved 0xFE419000-0xFFFF6FFF). Mapped uncacheable/write-
+# combine as required by the SAN display guide; LK owns the scanout.
+[[region]]
+name = "Display Framebuffer"
+base = 0xFE41A000
+size = 0x01BDD000
+hob_option = "AddMem"
+resource_type = "SYS_MEM"
+resource_attribute = "UNCACHEABLE"
+memory_type = "Reserv"
+arm_attributes = "UNCACHED_UNBUFFERED"
+
+# --- SoC MMIO (T1101 stock DTB + verified Mu table) ---
+
+[[region]]
+name = "GIC Distributor"
+base = 0x0C000000
+size = 0x00040000
+hob_option = "AddDev"
+resource_type = "MMAP_IO"
+resource_attribute = "UNCACHEABLE"
+memory_type = "MmIO"
+arm_attributes = "NS_DEVICE"
+
+[[region]]
+name = "GIC Redistributors"
+base = 0x0C040000
+size = 0x00200000
+hob_option = "AddDev"
+resource_type = "MMAP_IO"
+resource_attribute = "UNCACHEABLE"
+memory_type = "MmIO"
+arm_attributes = "NS_DEVICE"
+
+[[region]]
+name = "Top Clock Generator"
+base = 0x10000000
+size = 0x00001000
+hob_option = "AddDev"
+resource_type = "MMAP_IO"
+resource_attribute = "UNCACHEABLE"
+memory_type = "MmIO"
+arm_attributes = "NS_DEVICE"
+
+[[region]]
+name = "Infra Config AO"
+base = 0x10001000
+size = 0x00001000
+hob_option = "AddDev"
+resource_type = "MMAP_IO"
+resource_attribute = "UNCACHEABLE"
+memory_type = "MmIO"
+arm_attributes = "NS_DEVICE"
+
+[[region]]
+name = "Pinctrl"
+base = 0x10005000
+size = 0x00001000
+hob_option = "AddDev"
+resource_type = "MMAP_IO"
+resource_attribute = "UNCACHEABLE"
+memory_type = "MmIO"
+arm_attributes = "NS_DEVICE"
+
+[[region]]
+name = "Watchdog Timer"
+base = 0x10007000
+size = 0x00001000
+hob_option = "AddDev"
+resource_type = "MMAP_IO"
+resource_attribute = "UNCACHEABLE"
+memory_type = "MmIO"
+arm_attributes = "NS_DEVICE"
+
+[[region]]
+name = "AP Mixed"
+base = 0x1000C000
+size = 0x00001000
+hob_option = "AddDev"
+resource_type = "MMAP_IO"
+resource_attribute = "UNCACHEABLE"
+memory_type = "MmIO"
+arm_attributes = "NS_DEVICE"
+
+[[region]]
+name = "PMIC Wrapper"
+base = 0x10026000
+size = 0x00001000
+hob_option = "AddDev"
+resource_type = "MMAP_IO"
+resource_attribute = "UNCACHEABLE"
+memory_type = "MmIO"
+arm_attributes = "NS_DEVICE"
+
+[[region]]
+name = "EMI"
+base = 0x10219000
+size = 0x00001000
+hob_option = "AddDev"
+resource_type = "MMAP_IO"
+resource_attribute = "UNCACHEABLE"
+memory_type = "MmIO"
+arm_attributes = "NS_DEVICE"
+
+[[region]]
+name = "UART0"
+base = 0x11002000
+size = 0x00001000
+hob_option = "AddDev"
+resource_type = "MMAP_IO"
+resource_attribute = "UNCACHEABLE"
+memory_type = "MmIO"
+arm_attributes = "NS_DEVICE"
+
+# Stock DTB: /soc/ufshci@11270000 reg 0x11270000 + 0x2300.
+[[region]]
+name = "UFSHCI"
+base = 0x11270000
+size = 0x00003000
+hob_option = "AddDev"
+resource_type = "MMAP_IO"
+resource_attribute = "UNCACHEABLE"
+memory_type = "MmIO"
+arm_attributes = "NS_DEVICE"
+
+[[region]]
+name = "MSDC0"
+base = 0x11230000
+size = 0x00010000
+hob_option = "AddDev"
+resource_type = "MMAP_IO"
+resource_attribute = "UNCACHEABLE"
+memory_type = "MmIO"
+arm_attributes = "NS_DEVICE"
+
+[[region]]
+name = "MSDC1"
+base = 0x11240000
+size = 0x00001000
+hob_option = "AddDev"
+resource_type = "MMAP_IO"
+resource_attribute = "UNCACHEABLE"
+memory_type = "MmIO"
+arm_attributes = "NS_DEVICE"
+
+[[region]]
+name = "MSDC Top0"
+base = 0x11F50000
+size = 0x00001000
+hob_option = "AddDev"
+resource_type = "MMAP_IO"
+resource_attribute = "UNCACHEABLE"
+memory_type = "MmIO"
+arm_attributes = "NS_DEVICE"
+
+[[region]]
+name = "MSDC Top1"
+base = 0x11EF0000
+size = 0x00001000
+hob_option = "AddDev"
+resource_type = "MMAP_IO"
+resource_attribute = "UNCACHEABLE"
+memory_type = "MmIO"
+arm_attributes = "NS_DEVICE"
+
+[[region]]
+name = "Display OVL0"
+base = 0x14005000
+size = 0x00001000
+hob_option = "AddDev"
+resource_type = "MMAP_IO"
+resource_attribute = "UNCACHEABLE"
+memory_type = "MmIO"
+arm_attributes = "NS_DEVICE"
+
+[[region]]
+name = "Display OVL0 2L"
+base = 0x14006000
+size = 0x00001000
+hob_option = "AddDev"
+resource_type = "MMAP_IO"
+resource_attribute = "UNCACHEABLE"
+memory_type = "MmIO"
+arm_attributes = "NS_DEVICE"
+
+[[region]]
+name = "Display RDMA0"
+base = 0x14007000
+size = 0x00001000
+hob_option = "AddDev"
+resource_type = "MMAP_IO"
+resource_attribute = "UNCACHEABLE"
+memory_type = "MmIO"
+arm_attributes = "NS_DEVICE"

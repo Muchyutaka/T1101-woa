@@ -16,18 +16,21 @@ platform_guid    = "F4B9D2A0-1D8E-4C7F-9A31-6E2B84C55D77"
 port_status      = "bringup-untested"
 
 [memory]
-# [V] T1101 live RAM: 0x40000000..0x240000000 (8 GiB), FB at 0xFE41A000.
+# [V] T1101 live RAM bank: 0x47D00000..0xFE41A000 contains 0x52xxxxxx;
+# 8 GiB total 0x40000000..0x240000000. The high UEFI island matches the
+# pinned MT6789 SAN reference layout and avoids the low LK/TEE carveouts
+# (0x40240000-0x40280000, 0x43E80000-0x43F10000, 0x47C00000-0x47D00000).
 ram_base         = 0x40000000
 ram_size         = 0x200000000
-fd_base          = 0x40000000
+fd_base          = 0x52000000
 fd_size          = 0x00700000
-info_base        = 0x40700000
+info_base        = 0x52700000
 info_size        = 0x00010000
-stack_base       = 0x40710000
+stack_base       = 0x52710000
 stack_size       = 0x00040000
-vector_base      = 0x40750000
+vector_base      = 0x52750000
 vector_size      = 0x00010000
-uefi_pool_base   = 0x40800000
+uefi_pool_base   = 0x52800000
 uefi_pool_size   = 0x07800000
 memory_map_mode  = "static_table"
 
