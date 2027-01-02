@@ -48,6 +48,8 @@ rm -rf "$SAN/device/tecno/t1101"
 cp -a "$ROOT/san/device/tecno/t1101" "$SAN/device/tecno/t1101"
 python3 "$ROOT/scripts/patch_san_simplefb.py" \
   "$SAN/Silicon/MediaTek/MediaTekPkg/Drivers/SimpleFbDxe/SimpleFbDxe.c"
+python3 "$ROOT/scripts/patch_san_prepi_align.py" \
+  "$SAN/core/SanCorePkg/PrePi/PrePi.inf"
 
 # 4. Validate and build.
 log "validating SAN_UEFI config"
