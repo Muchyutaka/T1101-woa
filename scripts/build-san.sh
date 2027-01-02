@@ -50,6 +50,8 @@ python3 "$ROOT/scripts/patch_san_simplefb.py" \
   "$SAN/Silicon/MediaTek/MediaTekPkg/Drivers/SimpleFbDxe/SimpleFbDxe.c"
 python3 "$ROOT/scripts/patch_san_prepi_align.py" \
   "$SAN/tools/san_codegen.py"
+python3 "$ROOT/scripts/patch_san_prepi_fb_diag.py" \
+  "$SAN/core/SanCorePkg/PrePi/PrePi.c"
 
 # 4. Validate and build.
 log "validating SAN_UEFI config"

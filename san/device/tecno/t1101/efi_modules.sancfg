@@ -22,7 +22,9 @@ name        = "SimpleFbDxe"
 category    = "Display"
 kind        = "dxe_inf"
 source      = "MediaTekPkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf"
-enabled     = true
+# Temporarily disabled for the PrePi early-framebuffer diagnostic so DXE/GOP
+# cannot clear the colored pattern before the hang point is identified.
+enabled     = false
 description = "SimpleFb GOP over the LK framebuffer at 0xFE41A000, 1200x1920."
 
 # Stage 2 diagnostic app (manual shell use): read-only LUN 0..7 probe.
