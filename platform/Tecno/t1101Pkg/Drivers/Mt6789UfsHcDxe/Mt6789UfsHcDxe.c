@@ -379,6 +379,26 @@ MtkUfsQuiesceListsForHandOff (
   UtrlDbr  = MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_UTRLDBR));
   UtmrlDbr = MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_UTMRLDBR));
 
+  //
+  // If LK already stopped the controller, enable HCE before EDK2 programs
+  // the request lists.  If it is already enabled, leave it alone; the
+  // platform protocol below asks UfsPassThru not to perform an HCE reset.
+  //
+  if ((MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_HCE)) & BIT0) == 0) {
+    UINT32  Timeout;
+
+    DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: HCE was 0, enabling before handoff\n"));
+    MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_HCE), BIT0);
+    for (Timeout = 0; Timeout < 2000; Timeout++) {
+      if ((MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_HCE)) & BIT0) != 0) {
+        break;
+      }
+      MicroSecondDelay (1000);
+    }
+  }
+
+  MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_IS), 0xFFFFFFFF);
+
   DEBUG ((
     DEBUG_WARN,
     "MtkUfsHciDxe: handoff CAP=0x%08x HCS=0x%08x HCE=0x%08x DBR=0x%08x/%08x RSR=0x%08x/%08x\n",
@@ -822,9 +842,9 @@ MtkUfsPlatformCallback (
       Val = MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_XOUFS_CTRL));
       MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_XOUFS_CTRL), Val | 0x80U);
 
-      // Enable UFS reference clock and pulse hardware RST_n via ATF SMC
+      // Enable the UFS reference clock and quiesce LK's request lists.
+      // The device reset itself happens at PreLinkStartup, after HCE is on.
       MtkUfsSetupRefClk (TRUE);
-      MtkUfsDeviceReset ();
       MtkUfsQuiesceListsForHandOff ();
       DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: PreHce done (IP_VER=0x%08x)\n", MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_MTK_IP_VER))));
       return EFI_SUCCESS;
@@ -836,6 +856,9 @@ MtkUfsPlatformCallback (
       if (DriverIntf == NULL) {
         return EFI_INVALID_PARAMETER;
       }
+
+      // Pulse RST_n now that HCE is enabled, then re-establish the link.
+      MtkUfsDeviceReset ();
 
       MtkUfsDmeSet (DriverIntf, VS_UNIPROPOWERDOWNCONTROL, 0);
 
@@ -885,8 +908,8 @@ STATIC EDKII_UFS_HC_PLATFORM_PROTOCOL  mMtkUfsHcPlatformProtocol = {
   MtkUfsOverrideHcInfo,
   MtkUfsPlatformCallback,
   EdkiiUfsCardRefClkFreq26Mhz,
-  FALSE, // Perform full MT6789 HCE reset/link startup
-  FALSE
+  TRUE,  // Preserve active HCE; enable it only if it is off
+  FALSE  // Still issue DME_LINKSTARTUP after the device reset
 };
 
 STATIC
