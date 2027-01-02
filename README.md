@@ -37,12 +37,11 @@ has not been flashed.
   [AGENTS.md](AGENTS.md).
 - **SAN_UEFI branch (`san-uefi`, separate from `main`):** pinned
   `ahsanihlwn/SAN_UEFI` core `c3abd50` with a T1101 device tree (`san/`),
-  device name `TECNO MegaPad 11`, maintainer `Muchyutaka`. Stage 1 CI build
-  `53240695246` produced an **untested** `SAN-t1101.img` (749,568 B, SHA-256
-  `a9605154c9046e7afcc94c2d9758e00d3a4f191443ab381524e87ed9cd312a8a`);
-  see [docs/first-boot-san.md](docs/first-boot-san.md). Stage 1 has no UFS
-  driver; a read-only LUN 0–7 probe is committed but disabled pending a
-  hardware result.
+  device name `TECNO MegaPad 11`, maintainer `Muchyutaka`. CI build
+  `53248479414` produced an **untested** `SAN-t1101.img` (761,856 B, SHA-256
+  `f349c2a184d6a33ddc3f090c1b8c12acca9c57d9b530dc550a4cb8df30783c98`) with
+  SimpleFb GOP and a read-only UFS Block I/O driver for the verified LUN 2
+  data LUN; see [docs/first-boot-san.md](docs/first-boot-san.md).
 
 ## How it builds
 

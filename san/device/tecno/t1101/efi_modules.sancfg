@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-# T1101 minimal SAN UEFI bring-up manifest (Stage 1: core + SMBIOS).
-# UFS/SCSI/BlockIo and ACPI modules will be added after Stage 1 boots.
+# T1101 SAN UEFI bring-up manifest: SAN core identity, SimpleFb GOP, and a
+# read-only UFS LUN2 BlockIo driver. ACPI/Windows-driver modules come later.
 
 [san_manifest]
 schema = 2
 target = "tecno/t1101"
-notes  = "Minimal T1101 SAN I bring-up using SAN Core SMBIOS identity."
+notes  = "T1101 SAN I: core + GOP + read-only UFS LUN2 discovery."
 
 [[module]]
 name        = "SanSmbiosIdentityDxe"
