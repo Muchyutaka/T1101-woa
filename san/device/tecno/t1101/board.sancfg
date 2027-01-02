@@ -31,8 +31,11 @@ stack_base       = 0x40710000
 stack_size       = 0x00040000
 vector_base      = 0x40750000
 vector_size      = 0x00010000
-uefi_pool_base   = 0x52800000
-uefi_pool_size   = 0x07800000
+# The pool sits inside the proven Mu T1101 DXE-heap window
+# 0x40280000-0x43E80000, after SAN's larger 7 MiB FD/info/stack/vector
+# islands. It ends below 0x43F00000 (Mu's DTB scratch).
+uefi_pool_base   = 0x40800000
+uefi_pool_size   = 0x03600000
 memory_map_mode  = "static_table"
 
 [display]

@@ -48,8 +48,8 @@ arm_attributes = "WRITE_BACK"
 
 [[region]]
 name = "UEFI Pool"
-base = 0x52800000
-size = 0x07800000
+base = 0x40800000
+size = 0x03600000
 hob_option = "AddMem"
 resource_type = "SYS_MEM"
 resource_attribute = "SYS_MEM_CAP"
