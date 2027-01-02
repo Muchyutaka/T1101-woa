@@ -65,7 +65,6 @@ fastboot boot Mu-t1101.img
 No `cd` is required if you pass the full path to the image on your PC instead
 of changing folders.
 
-
 `fastboot boot` with Android boot header v3/v4 is provided by Morpheus
 ("Starts Android with that boot image from RAM, once. Nothing is flashed.").
 If your fastboot/Morpheus build rejects the command, **stop** and send the
