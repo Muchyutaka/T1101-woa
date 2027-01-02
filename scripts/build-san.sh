@@ -20,7 +20,7 @@ if [ -r /etc/debian_version ]; then
     sudo apt-get update -qq
     sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
       git python3 python3-venv python3-pip build-essential uuid-dev nasm \
-      clang lld llvm binutils-aarch64-gnu gcc-aarch64-linux-gnu \
+      clang lld llvm binutils-aarch64-linux-gnu gcc-aarch64-linux-gnu \
       acpica-tools device-tree-compiler
   fi
 fi
