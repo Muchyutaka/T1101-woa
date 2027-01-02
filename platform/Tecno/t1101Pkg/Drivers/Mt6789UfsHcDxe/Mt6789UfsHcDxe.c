@@ -75,7 +75,19 @@
 //
 #define MTK_SIP_UFS_CONTROL              0xC2000276ULL
 #define UFS_MTK_SIP_DEVICE_RESET         BIT1
+#define UFS_MTK_SIP_CRYPTO_CTRL          BIT2
 #define UFS_MTK_SIP_REF_CLK_NOTIFICATION BIT3
+
+// MT6789 infracfg_ao ufs_rst syscon: assert and deassert registers
+#define REG_INFRA_UFSHCI_RST_SET         0x10001130U
+#define REG_INFRA_UFSHCI_RST_CLR         0x10001134U
+#define REG_INFRA_UNIPRO_RST_SET         0x10001140U
+#define REG_INFRA_UNIPRO_RST_CLR         0x10001144U
+#define REG_INFRA_CRYPTO_RST_SET         0x10001150U
+#define REG_INFRA_CRYPTO_RST_CLR         0x10001154U
+#define BIT_INFRA_UFSHCI_RST             BIT15
+#define BIT_INFRA_UNIPRO_RST             BIT7
+#define BIT_INFRA_CRYPTO_RST             BIT21
 
 //
 // UniPro / MediaTek DME MIB attributes
@@ -807,6 +819,25 @@ STATIC EDKII_UFS_HOST_CONTROLLER_PROTOCOL  mMtkUfsHcProtocol = {
 //
 
 STATIC
+VOID
+MtkUfsHostReset (
+  VOID
+  )
+{
+  DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: vendor HCI/UniPro/crypto reset\n"));
+  MmioWrite32 (REG_INFRA_UFSHCI_RST_SET, BIT_INFRA_UFSHCI_RST);
+  MmioWrite32 (REG_INFRA_CRYPTO_RST_SET, BIT_INFRA_CRYPTO_RST);
+  MmioWrite32 (REG_INFRA_UNIPRO_RST_SET, BIT_INFRA_UNIPRO_RST);
+  MicroSecondDelay (100);
+  MmioWrite32 (REG_INFRA_UNIPRO_RST_CLR, BIT_INFRA_UNIPRO_RST);
+  MmioWrite32 (REG_INFRA_CRYPTO_RST_CLR, BIT_INFRA_CRYPTO_RST);
+  MmioWrite32 (REG_INFRA_UFSHCI_RST_CLR, BIT_INFRA_UFSHCI_RST);
+  MicroSecondDelay (110);
+  // Linux enables inline crypto through SIP after the host reset.
+  MtkUfsSmc (UFS_MTK_SIP_CRYPTO_CTRL, 1, 0);
+}
+
+STATIC
 EFI_STATUS
 MtkUfsHibernateExit (
   VOID
@@ -904,9 +935,10 @@ MtkUfsPlatformCallback (
       Val = MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_XOUFS_CTRL));
       MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_XOUFS_CTRL), Val | 0x80U);
 
-      // Enable the UFS reference clock and quiesce LK's request lists.
-      // The device reset itself happens at PreLinkStartup, after HCE is on.
+      // Enable the reference clock, pulse the vendor host resets like Linux,
+      // then quiesce LK's request lists.  The device itself is not reset.
       MtkUfsSetupRefClk (TRUE);
+      MtkUfsHostReset ();
       MtkUfsQuiesceListsForHandOff ();
       DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: PreHce done (IP_VER=0x%08x)\n", MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_MTK_IP_VER))));
       return EFI_SUCCESS;
