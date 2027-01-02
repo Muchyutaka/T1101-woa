@@ -2,9 +2,9 @@
 
 > Untested build. Only run this after the ROM 2 off-device backup described in
 > [first-boot.md](first-boot.md) exists. The device owner runs every tablet
-> command; **no `cd` and no changing folders is needed** — every path below is
-> absolute, so these commands work from any directory. No `fastboot flash`,
-> `fastboot erase`, `fastboot -w`, or `oem rom` write command is used.
+> command; no `cd` is needed — pass the full path to the image from any folder.
+> No `fastboot flash`, `fastboot erase`, `fastboot -w`, or `oem rom` write
+> command is used.
 
 ## 1. Check the device and active ROM (do this first)
 
@@ -20,34 +20,29 @@ ROM 2 partitions are named `r2_*` and must never be written.
 ## 2. Verify the SAN image
 
 Download the `t1101-san-uefi-untested` artifact from GitHub Actions run
-`53240695246` on branch `san-uefi` to:
-
-```text
-/home/yutaka/t1101windows/T1101-woa/out/SAN-t1101.img
-```
-
-Then verify from any folder:
+`53240695246` on branch `san-uefi`, then verify its size and SHA-256:
 
 ```bash
-sha256sum /home/yutaka/t1101windows/T1101-woa/out/SAN-t1101.img
-stat -c %s /home/yutaka/t1101windows/T1101-woa/out/SAN-t1101.img
+sha256sum SAN-t1101.img
+stat -c %s SAN-t1101.img
 ```
 
-Expected:
+Expected SHA-256 and size:
 
 ```text
-a9605154c9046e7afcc94c2d9758e00d3a4f191443ab381524e87ed9cd312a8a  /home/yutaka/t1101windows/T1101-woa/out/SAN-t1101.img
+a9605154c9046e7afcc94c2d9758e00d3a4f191443ab381524e87ed9cd312a8a
 749568 bytes
 ```
 
-## 3. Boot from RAM once (absolute path, no `cd`)
+## 3. Boot from RAM once
 
 ```bash
-fastboot boot /home/yutaka/t1101windows/T1101-woa/out/SAN-t1101.img
+fastboot boot SAN-t1101.img
 ```
 
-If `fastboot boot` returns an error, stop and send the exact error. Do **not**
-substitute `fastboot flash`.
+No `cd` is required if you pass the full path to `SAN-t1101.img` on your PC
+instead of changing folders. If `fastboot boot` returns an error, stop and send
+the exact error. Do **not** substitute `fastboot flash`.
 
 What this Stage 1 image contains:
 
@@ -70,5 +65,5 @@ Morpheus/Android. Nothing was written to storage.
 
 - Photo(s) of the screen (including a black screen: note whether backlight is on).
 - Full terminal output of `fastboot devices`, `fastboot oem rom list`, and
-  `fastboot boot /home/yutaka/t1101windows/T1101-woa/out/SAN-t1101.img`.
+  `fastboot boot`.
 - Whether the SAN I UI / shell / Setup screen appears and whether Power works.
