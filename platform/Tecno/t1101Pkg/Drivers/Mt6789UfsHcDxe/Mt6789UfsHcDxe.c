@@ -51,9 +51,16 @@
 #define REG_UFS_UTMRLRSR                 0x80U
 #define REG_UFS_XOUFS_CTRL               0x140U
 #define REG_UFS_REFCLK_CTRL              0x144U
+#define REG_UFS_UICCMD                   0x90U
+#define REG_UFS_UICARG1                  0x94U
+#define REG_UFS_UICARG2                  0x98U
+#define REG_UFS_UICARG3                  0x9CU
 #define REG_UFS_MTK_IP_VER               0x2240U
 
 #define UFS_IS_UPMS                      BIT4
+#define UFS_IS_UCCS                      BIT10
+#define UFS_HCS_UCRDY                    BIT1
+#define UFS_UIC_HIBERNATE_EXIT           0x18U
 #define UFS_HCS_UPMCRS_SHIFT             8U
 #define UFS_HCS_UPMCRS_MASK              0x7U
 #define UFS_PWR_LOCAL                    0x1U
@@ -801,6 +808,60 @@ STATIC EDKII_UFS_HOST_CONTROLLER_PROTOCOL  mMtkUfsHcProtocol = {
 
 STATIC
 EFI_STATUS
+MtkUfsHibernateExit (
+  VOID
+  )
+{
+  UINT32  Data;
+  UINTN   Index;
+
+  // Wait until the host can accept a UIC command.
+  for (Index = 0; Index < 2000; Index++) {
+    if ((MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_HCS)) & UFS_HCS_UCRDY) != 0) {
+      break;
+    }
+    MicroSecondDelay (10);
+  }
+  if (Index == 2000) {
+    DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: H8 exit: UCRDY timeout (HCS=0x%08x)\n",
+            MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_HCS))));
+    return EFI_TIMEOUT;
+  }
+
+  // Clear only the single UIC-command-completion bit; a wide IS write can
+  // kill the MT6789 doorbell/interrupt state machine.
+  Data = MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_IS));
+  if ((Data & UFS_IS_UCCS) != 0) {
+    MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_IS), UFS_IS_UCCS);
+  }
+
+  MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_UICARG1), 0);
+  MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_UICARG2), 0);
+  MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_UICARG3), 0);
+  MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_UICCMD), UFS_UIC_HIBERNATE_EXIT);
+
+  for (Index = 0; Index < 2000; Index++) {
+    if ((MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_IS)) & UFS_IS_UCCS) != 0) {
+      break;
+    }
+    MicroSecondDelay (10);
+  }
+  if (Index == 2000) {
+    DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: H8 exit completion timeout (IS=0x%08x HCS=0x%08x)\n",
+            MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_IS)),
+            MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_HCS))));
+    return EFI_TIMEOUT;
+  }
+
+  MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_IS), UFS_IS_UCCS);
+  Data = MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_UICARG2));
+  DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: H8 exit result=0x%02x HCS=0x%08x\n",
+          Data & 0xFF, MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_HCS))));
+  return ((Data & 0xFF) == 0) ? EFI_SUCCESS : EFI_DEVICE_ERROR;
+}
+
+STATIC
+EFI_STATUS
 EFIAPI
 MtkUfsOverrideHcInfo (
   IN     EFI_HANDLE         ControllerHandle,
@@ -859,13 +920,20 @@ MtkUfsPlatformCallback (
       }
 
       //
+      // The link can report DP=1 while TX lane 0 is still in HIBERN8, which
+      // makes NOP IN time out.  Wake it explicitly before preserving it.
+      //
+      Status = MtkUfsHibernateExit ();
+      DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: H8 exit %r\n", Status));
+
+      //
       // LK normally hands us a live UniPro link (HCS.DP=1).  Never clear
       // HCE on MT6789, and do not reset the device: both can permanently
       // break the controller.  Keep the link and let EDK2 program its own
       // request lists.
       //
       Val = MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_HCS));
-      if ((Val & BIT0) != 0) {
+      if (((Val & BIT0) != 0) && !EFI_ERROR (Status)) {
         if (mMtkUfsHcPlatformProtocolPtr != NULL) {
           mMtkUfsHcPlatformProtocolPtr->SkipLinkStartup = TRUE;
         }
