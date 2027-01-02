@@ -19,6 +19,7 @@ import sys
 
 STRIDE_MARKER = b"T1101_STRIDE_ALIGN32"
 LAYER_MARKER = b"T1101_FB_SINGLE_LAYER"
+OVL_ALPHA_MARKER = b"T1101_OVL_FORCE_OPAQUE"
 
 
 def apply_once(data: bytes, old: bytes, new: bytes, eol: bytes, label: str) -> bytes:
@@ -60,6 +61,36 @@ def main() -> int:
         )
     else:
         print("stride patch already present")
+
+    if OVL_ALPHA_MARKER not in data:
+        old_prepare = b"  /* Prepare struct */"
+        new_prepare = (
+            b"  /* T1101_OVL_FORCE_OPAQUE: LK leaves OVL0 layer 0 in per-pixel"
+            + eol
+            + b"     alpha mode. GOP pixels use byte 3 as reserved, not coverage;"
+            + eol
+            + b"     disable AEN (bit 8) and force constant alpha 0xFF, matching"
+            + eol
+            + b"     the hardware-verified Mu-Silicium T1101 GOP override. */"
+            + eol
+            + b"  {"
+            + eol
+            + b"    volatile UINT32 *OvlL0Con = (volatile UINT32 *)(UINTN)(0x14005000ULL + 0x030U);"
+            + eol
+            + b"    UINT32 OvlConValue = *OvlL0Con;"
+            + eol
+            + b"    *OvlL0Con = (OvlConValue & ~(UINT32)(1U << 8)) | 0xFFU;"
+            + eol
+            + b"    __asm__ volatile (\"dsb sy\" ::: \"memory\");"
+            + eol
+            + b"  }"
+            + eol
+            + eol
+            + b"  /* Prepare struct */"
+        )
+        data = apply_once(data, old_prepare, new_prepare, eol, "OVL layer0 opaque alpha")
+    else:
+        print("OVL alpha patch already present")
 
     if LAYER_MARKER not in data:
         old_loop = (
