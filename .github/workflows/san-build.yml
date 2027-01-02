@@ -32,5 +32,7 @@ jobs:
           path: |
             out/SAN-t1101.img
             out/SAN-t1101.img.sha256
+            out/SAN-t1101-rawfd.img
+            out/SAN-t1101-rawfd.img.sha256
           if-no-files-found: error
           retention-days: 30

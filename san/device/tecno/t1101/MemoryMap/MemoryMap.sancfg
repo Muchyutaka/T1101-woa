@@ -8,7 +8,7 @@
 
 [[region]]
 name = "UEFI FD"
-base = 0x52000000
+base = 0x40000000
 size = 0x00700000
 hob_option = "AddMem"
 resource_type = "SYS_MEM"
@@ -18,7 +18,7 @@ arm_attributes = "WRITE_BACK"
 
 [[region]]
 name = "Boot Info"
-base = 0x52700000
+base = 0x40700000
 size = 0x00010000
 hob_option = "AddMem"
 resource_type = "SYS_MEM"
@@ -28,7 +28,7 @@ arm_attributes = "WRITE_BACK"
 
 [[region]]
 name = "UEFI Stack"
-base = 0x52710000
+base = 0x40710000
 size = 0x00040000
 hob_option = "AddMem"
 resource_type = "SYS_MEM"
@@ -38,7 +38,7 @@ arm_attributes = "WRITE_BACK"
 
 [[region]]
 name = "CPU Vectors"
-base = 0x52750000
+base = 0x40750000
 size = 0x00010000
 hob_option = "AddMem"
 resource_type = "SYS_MEM"

@@ -71,3 +71,16 @@ cp "$IMG" "$OUT/SAN-t1101.img"
 (cd "$OUT" && sha256sum SAN-t1101.img >SAN-t1101.img.sha256)
 log "built $OUT/SAN-t1101.img"
 cat "$OUT/SAN-t1101.img.sha256"
+
+# 5b. Mu-style raw-FD Android image: bypass the generic SAN BootShim and gzip
+# the EDK2 FD directly. The FD is linked at the board's fd_base (0x40000000),
+# matching the proven Mu/MediaTek kernel load address.
+FD="$SAN/out/t1101/001/Work/RELEASE_CLANG38/AARCH64/FV/T1101_UEFI.fd"
+if [ -f "$FD" ]; then
+  python3 "$ROOT/scripts/mk_raw_android_boot.py" \
+    --fd "$FD" --template "$IMG" --out "$OUT/SAN-t1101-rawfd.img"
+  (cd "$OUT" && sha256sum SAN-t1101-rawfd.img >SAN-t1101-rawfd.img.sha256)
+  cat "$OUT/SAN-t1101-rawfd.img.sha256"
+else
+  log "WARNING: raw FD not found at $FD; skipping raw-FD image"
+fi
