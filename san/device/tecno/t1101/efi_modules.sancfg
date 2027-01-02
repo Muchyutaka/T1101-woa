@@ -14,3 +14,13 @@ kind        = "dxe_inf"
 source      = "SanCorePkg/Drivers/SanSmbiosDxe/SanSmbiosDxe.inf"
 enabled     = true
 description = "Publishes SAN I SMBIOS Type 0/1/2/3 from board.sancfg."
+
+# Stage 2 (enable only after Stage 1 SAN boot is verified on hardware):
+# read-only LUN 0..7 TUR/INQUIRY/READ CAPACITY10 probe reusing LK's active link.
+[[module]]
+name        = "UfsProbe"
+category    = "Storage"
+kind        = "dxe_inf"
+source      = "T1101Pkg/Applications/UfsProbe/UfsProbe.inf"
+enabled     = false
+description = "Read-only T1101 UFSHCI 2.0 LUN/geometry probe (no reset, no writes)."
