@@ -89,6 +89,14 @@
 #define BIT_INFRA_UNIPRO_RST             BIT7
 #define BIT_INFRA_CRYPTO_RST             BIT21
 
+// infracfg_ao clock gates used by the UFS host
+#define REG_INFRA_CG2_CLR                0x100010A8U
+#define REG_INFRA_CG2_STA                0x100010ACU
+#define REG_INFRA_CG3_CLR                0x100010C4U
+#define REG_INFRA_CG3_STA                0x100010C8U
+#define UFS_CG2_BITS                     (BIT11 | BIT12 | BIT13 | BIT28 | BIT29 | BIT30)
+#define UFS_CG3_BITS                     BIT5
+
 //
 // UniPro / MediaTek DME MIB attributes
 //
@@ -820,6 +828,58 @@ STATIC EDKII_UFS_HOST_CONTROLLER_PROTOCOL  mMtkUfsHcProtocol = {
 
 STATIC
 VOID
+MtkUfsOpenClocks (
+  VOID
+  )
+{
+  UINT32  Val;
+
+  Val = MmioRead32 (REG_INFRA_CG2_STA);
+  if ((Val & UFS_CG2_BITS) != 0) {
+    MmioWrite32 (REG_INFRA_CG2_CLR, Val & UFS_CG2_BITS);
+  }
+
+  Val = MmioRead32 (REG_INFRA_CG3_STA);
+  if ((Val & UFS_CG3_BITS) != 0) {
+    MmioWrite32 (REG_INFRA_CG3_CLR, Val & UFS_CG3_BITS);
+  }
+
+  MicroSecondDelay (10);
+  DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: UFS clock gates CG2=0x%08x CG3=0x%08x\n",
+          MmioRead32 (REG_INFRA_CG2_STA), MmioRead32 (REG_INFRA_CG3_STA)));
+}
+
+STATIC
+EFI_STATUS
+MtkUfsEnableHce (
+  VOID
+  )
+{
+  UINTN   Attempt;
+  UINTN   Index;
+
+  for (Attempt = 0; Attempt < 3; Attempt++) {
+    MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_HCE), BIT0);
+    // Linux waits ~1 ms before trusting the HCE readback; the write can be
+    // read back before the controller has finished its initialization.
+    MicroSecondDelay (1000);
+    for (Index = 0; Index < 2000; Index++) {
+      if ((MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_HCE)) & BIT0) != 0) {
+        DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: HCE enabled on attempt %u\n", Attempt + 1));
+        return EFI_SUCCESS;
+      }
+      MicroSecondDelay (1000);
+    }
+    DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: HCE attempt %u timeout (HCS=0x%08x)\n",
+            Attempt + 1, MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_HCS))));
+    MtkUfsHostReset ();
+  }
+
+  return EFI_TIMEOUT;
+}
+
+STATIC
+VOID
 MtkUfsHostReset (
   VOID
   )
@@ -937,8 +997,10 @@ MtkUfsPlatformCallback (
 
       // Enable the reference clock, pulse the vendor host resets like Linux,
       // then quiesce LK's request lists.  The device itself is not reset.
+      MtkUfsOpenClocks ();
       MtkUfsSetupRefClk (TRUE);
       MtkUfsHostReset ();
+      MtkUfsEnableHce ();
       MtkUfsQuiesceListsForHandOff ();
       DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: PreHce done (IP_VER=0x%08x)\n", MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_MTK_IP_VER))));
       return EFI_SUCCESS;
