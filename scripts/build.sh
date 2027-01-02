@@ -90,6 +90,8 @@ python3 "$ROOT/scripts/patch_ufs_hce_timeout.py" \
   "$MU/Mu_Basecore/MdeModulePkg/Bus/Ufs/UfsPassThruDxe/UfsPassThruHci.c"
 python3 "$ROOT/scripts/patch_ufs_task_attr.py" \
   "$MU/Mu_Basecore/MdeModulePkg/Bus/Ufs/UfsPassThruDxe/UfsPassThruHci.c"
+python3 "$ROOT/scripts/patch_ufs_nop_debug.py" \
+  "$MU/Mu_Basecore/MdeModulePkg/Bus/Ufs/UfsPassThruDxe/UfsPassThruHci.c"
 
 grep -q "T1101GetFrameBufferStride" \
   "$MU/Silicon/Silicium/SiliciumPkg/Library/FrameBufferSerialPortLib/FrameBufferSerialPortLib.c" \

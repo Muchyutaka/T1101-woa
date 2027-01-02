@@ -1049,7 +1049,9 @@ MtkUfsPlatformCallback (
         mMtkUfsHcPlatformProtocolPtr->SkipLinkStartup = FALSE;
       }
 
-      DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: PreLinkStartup HCS=0x%08x, starting link\n", Val));
+      DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: PreLinkStartup HCS=0x%08x HCE=0x%08x IS=0x%08x, starting link\n",
+              Val, MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_HCE)),
+              MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_IS))));
 
       MtkUfsDmeSet (DriverIntf, VS_UNIPROPOWERDOWNCONTROL, 0);
 
@@ -1086,7 +1088,10 @@ MtkUfsPlatformCallback (
 
       // Keep PWM-G1 during EDK2 bring-up.  Windows storufs performs the
       // MediaTek high-speed power-mode switch itself once the link is stable.
-      DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: PostLinkStartup done (PWM-G1)\n"));
+      DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: PostLinkStartup done HCS=0x%08x HCE=0x%08x IS=0x%08x (PWM-G1)\n",
+              MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_HCS)),
+              MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_HCE)),
+              MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_IS))));
       return EFI_SUCCESS;
 
     default:
