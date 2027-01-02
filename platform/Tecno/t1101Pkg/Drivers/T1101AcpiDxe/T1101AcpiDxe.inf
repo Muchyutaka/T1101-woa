@@ -1,0 +1,37 @@
+## @file
+#  T1101 MT6789 minimal ACPI tables and UFSHCI SSDT installer.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = T1101AcpiDxe
+  FILE_GUID                      = 7A1D5C2E-33B9-4A17-9D4C-8B2E6F0A1101
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = T1101AcpiDxeEntry
+
+[Sources]
+  T1101AcpiDxe.c
+  CoreTables.h
+  CpuTopologyTables.h
+  T1101UfsAml.h
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[Protocols]
+  gEfiAcpiTableProtocolGuid
+
+[Depex]
+  gEfiAcpiTableProtocolGuid

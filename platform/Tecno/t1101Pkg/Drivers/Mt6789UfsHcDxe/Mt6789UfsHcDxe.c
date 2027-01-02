@@ -7,7 +7,7 @@
     2. EDKII_UFS_HC_PLATFORM_PROTOCOL implementing MT6789-specific HCE, ATF SMC
        RefClk / Device Reset, UniPro LPM / LCC / SavePower / Clock-Gating hooks
        (verified against hardware on Coolpad CPDAY11 in U-Boot ufs-mediatek.c).
-    3. ExitBootServices teardown disabling UTMRLRSR, UTRLRSR, IE, and HCE for
+    3. ExitBootServices handoff preserving HCE/link for Windows storufs,
        clean handover to Linux ufs-mediatek.
 
   SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -897,12 +897,17 @@ MtkUfsOnExitBootServices (
   IN VOID       *Context
   )
 {
-  DEBUG ((DEBUG_INFO, "MtkUfsHciDxe: ExitBootServices quiesce\n"));
-  // Cleanly quiesce UFSHCI so Linux ufs-mediatek can re-probe cleanly
+  DEBUG ((DEBUG_INFO, "MtkUfsHciDxe: ExitBootServices handoff (HCE/link preserved)\n"));
+  //
+  // Leave HCE and the UniPro link active.  The Windows MediaTek storufs
+  // handoff expects HCE=1 and HCS.DP=1 at ExitBootServices; it then switches
+  // the PA power mode without a link restart.  Only stop our DMA engines and
+  // interrupts so no stale UEFI request can race the OS.
+  //
   MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_UTMRLRSR), 0);
   MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_UTRLRSR), 0);
   MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_IE), 0);
-  MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_HCE), 0);
+  MmioWrite32 ((UINTN)(mUfsHcBase + REG_UFS_IS), 0xFFFFFFFF);
   MemoryFence ();
 }
 

@@ -96,6 +96,7 @@
   # UFS storage stack (read/enumeration stage; no platform write logic)
   #
   t1101Pkg/Drivers/Mt6789UfsHcDxe/Mt6789UfsHcDxe.inf
+  t1101Pkg/Drivers/T1101AcpiDxe/T1101AcpiDxe.inf
   MdeModulePkg/Bus/Ufs/UfsPassThruDxe/UfsPassThruDxe.inf
   MdeModulePkg/Bus/Scsi/ScsiBusDxe/ScsiBusDxe.inf
   MdeModulePkg/Bus/Scsi/ScsiDiskDxe/ScsiDiskDxe.inf
