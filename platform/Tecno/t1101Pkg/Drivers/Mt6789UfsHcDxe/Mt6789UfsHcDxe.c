@@ -119,6 +119,7 @@ typedef struct {
 } MTK_UFS_DMA_MAP;
 
 STATIC EFI_PHYSICAL_ADDRESS  mUfsHcBase         = MTK_UFS_DEFAULT_BASE;
+STATIC EDKII_UFS_HC_PLATFORM_PROTOCOL  *mMtkUfsHcPlatformProtocolPtr = NULL;
 STATIC EFI_EVENT             mExitBootEvent     = NULL;
 STATIC EFI_HANDLE            mUfsControllerHdl  = NULL;
 
@@ -857,7 +858,26 @@ MtkUfsPlatformCallback (
         return EFI_INVALID_PARAMETER;
       }
 
-      // Pulse RST_n now that HCE is enabled, then re-establish the link.
+      //
+      // LK normally hands us a live UniPro link (HCS.DP=1).  In that case
+      // keep it and skip both the device reset and DME_LINKSTARTUP; EDK2 only
+      // needs to program its own request lists.  Resetting a live link was
+      // observed to make Device Detection fail on T1101.
+      //
+      Val = MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_HCS));
+      if ((Val & BIT0) != 0) {
+        if (mMtkUfsHcPlatformProtocolPtr != NULL) {
+          mMtkUfsHcPlatformProtocolPtr->SkipLinkStartup = TRUE;
+        }
+        DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: HCS.DP=1, preserving live LK link\n"));
+        return EFI_SUCCESS;
+      }
+
+      if (mMtkUfsHcPlatformProtocolPtr != NULL) {
+        mMtkUfsHcPlatformProtocolPtr->SkipLinkStartup = FALSE;
+      }
+
+      // DP=0: reset the device, then let EDK2 issue DME_LINKSTARTUP.
       MtkUfsDeviceReset ();
 
       MtkUfsDmeSet (DriverIntf, VS_UNIPROPOWERDOWNCONTROL, 0);
@@ -950,6 +970,8 @@ MtkUfsHciDxeEntry (
   (VOID)MtkUfsSetupRefClk;
   (VOID)MtkUfsDeviceReset;
   (VOID)MtkUfsSwitchToHighSpeedMode;
+
+  mMtkUfsHcPlatformProtocolPtr = &mMtkUfsHcPlatformProtocol;
 
   Status = gBS->InstallMultipleProtocolInterfaces (
                   &mUfsControllerHdl,
