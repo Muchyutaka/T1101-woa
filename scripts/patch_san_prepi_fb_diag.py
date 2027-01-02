@@ -68,6 +68,22 @@ T1101EarlyPitchBytes (
 }
 
 STATIC VOID
+T1101EarlyForceOpaqueOvl (
+  VOID
+  )
+{
+  volatile UINT32  *OvlL0Con;
+  UINT32            Value;
+
+  /* Match the proven Mu T1101 workaround: clear OVL_CON AEN (bit 8) and set
+     constant layer alpha to 0xFF so pixel reserved/alpha bytes cannot make
+     the diagnostic transparent. */
+  OvlL0Con = (volatile UINT32 *)(UINTN)(0x14005000ULL + 0x030U);
+  Value    = *OvlL0Con;
+  *OvlL0Con = (Value & ~(UINT32)(1U << 8)) | 0xFFU;
+}
+
+STATIC VOID
 T1101StageBand (
   IN UINTN   Stage,
   IN UINT32  Color
@@ -87,6 +103,7 @@ T1101StageBand (
     return;
   }
 
+  T1101EarlyForceOpaqueOvl ();
   FbBase = T1101EarlyFramebufferBase ();
   Pitch  = T1101EarlyPitchBytes ();
 
@@ -118,6 +135,7 @@ T1101EarlyFramebufferDiag (
   UINTN              X;
   UINT32             Color;
 
+  T1101EarlyForceOpaqueOvl ();
   FbBase      = T1101EarlyFramebufferBase ();
   Pitch       = T1101EarlyPitchBytes ();
   StrideWords = Pitch / 4U;
@@ -129,16 +147,16 @@ T1101EarlyFramebufferDiag (
     Row = (volatile UINT32 *)(UINTN)(FbBase + (Y * Pitch));
     for (X = 0; X < StrideWords; X++) {
       if (Y < 160U) {
-        Color = 0x00FF0000U; /* red   */
+        Color = 0xFFFF0000U; /* red   */
       } else if (Y < 320U) {
-        Color = 0x0000FF00U; /* green */
+        Color = 0xFF00FF00U; /* green */
       } else if (Y < 480U) {
-        Color = 0x000000FFU; /* blue  */
+        Color = 0xFF0000FFU; /* blue  */
       } else if (Y < 500U) {
-        Color = 0x00FFFFFFU; /* white separator */
+        Color = 0xFFFFFFFFU; /* white separator */
       } else {
         Color = ((((X / 64U) + (Y / 64U)) & 1U) != 0) ?
-                0x00242428U : 0x00101014U;
+                0xFF242428U : 0xFF101014U;
       }
 
       Row[X] = Color;
@@ -181,7 +199,7 @@ OLD_C_ENTRY = b'''{
 '''
 
 NEW_C_ENTRY = b'''{
-  T1101StageBand (0, 0x00FF0000U); /* C runtime entered: red. */
+  T1101StageBand (0, 0xFFFF0000U); /* C runtime entered: red. */
 
   SerialPortInitialize ();
   DEBUG ((DEBUG_INFO, "\\nRennsProject SAN I Common UEFI (MediaTek AArch64)\\n"));
@@ -193,7 +211,7 @@ OLD_CPU = b'''  ArmEnableBranchPrediction ();
 '''
 
 NEW_CPU = b'''  ArmEnableBranchPrediction ();
-  T1101StageBand (1, 0x0000FF00U); /* CPU/watchdog setup done: green. */
+  T1101StageBand (1, 0xFF00FF00U); /* CPU/watchdog setup done: green. */
 
   UefiMemoryBase = FixedPcdGet32 (PcdUefiMemPoolBase);
 '''
@@ -204,7 +222,7 @@ OLD_HOB_DONE = b'''  PrePeiSetHobList (HobList);
 '''
 
 NEW_HOB_DONE = b'''  PrePeiSetHobList (HobList);
-  T1101StageBand (2, 0x000000FFU); /* HOB arena initialized: blue. */
+  T1101StageBand (2, 0xFF0000FFU); /* HOB arena initialized: blue. */
 
   InvalidateDataCacheRange (
 '''
@@ -237,6 +255,14 @@ ASM_ROUTINE = r'''
 /* T1101_ASM_ENTRY_MARK: earliest possible visible reset marker. */
 .balign 16
 T1101AsmEntryMark:
+  /* Force OVL0 layer 0 opaque: clear AEN bit 8, set constant alpha 0xFF. */
+  movz    x11, #0x5030
+  movk    x11, #0x1400, lsl #16
+  ldr     w12, [x11]
+  bfi     w12, wzr, #8, #1
+  orr     w12, w12, #0xFF
+  str     w12, [x11]
+
   /* Read OVL0_L0_ADDR (0x14005F40); fall back to the Android DT FB. */
   movz    x8, #0x5F40
   movk    x8, #0x1400, lsl #16
@@ -248,7 +274,7 @@ T1101AsmEntryMark:
   movk    x9, #0xFE41, lsl #16
 4:
   mov     x1, x9
-  mov     w2, #0x00FF0000
+  movz    w2, #0xFFFF, lsl #16 /* opaque A=FF,R=FF,G=0,B=0 */
   movz    x3, #0x3A00       /* 1216 * 120 = 0x23A00 pixels */
   movk    x3, #0x2, lsl #16
 1:
