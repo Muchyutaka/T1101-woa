@@ -52,8 +52,7 @@ While Main is active, ROM 2 must appear as `r2_*` (e.g. `r2_boot`,
 ## 2. Verify the image you downloaded
 
 Replace `/full/path/to/Mu-t1101.img` with the full location of the downloaded
-image on your PC (for example `~/Downloads/Mu-t1101.img`). **Do not `cd`** —
-just use its full path:
+image on your PC (for example `~/Downloads/Mu-t1101.img`):
 
 ```bash
 sha256sum /full/path/to/Mu-t1101.img
@@ -64,7 +63,7 @@ It must match the SHA-256 published with the image.
 
 ## 3. Boot it from RAM
 
-Use the full location of the file on your PC — no `cd`:
+Use the full location of the file on your PC:
 
 ```bash
 fastboot boot /full/path/to/Mu-t1101.img

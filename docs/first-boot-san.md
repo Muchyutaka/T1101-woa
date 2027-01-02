@@ -4,9 +4,8 @@ Boots a test image from RAM **once**. **Nothing is flashed or written to UFS.**
 ROM 2 (`r2_*` while Main is active), calibration data, and low-level firmware
 are never touched.
 
-**No `cd`:** in every command below, replace `/path/to/SAN-t1101.img` with the
-full location where you saved the file on your PC (for example
-`~/Downloads/SAN-t1101.img`).
+In every command below, replace `/path/to/SAN-t1101.img` with the full location
+where you saved the file on your PC (for example `~/Downloads/SAN-t1101.img`).
 
 ## 1. Check the tablet
 
