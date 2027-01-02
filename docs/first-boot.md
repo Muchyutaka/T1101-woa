@@ -51,15 +51,20 @@ While Main is active, ROM 2 must appear as `r2_*` (e.g. `r2_boot`,
 
 ## 2. Verify the image you downloaded
 
+No `cd` is needed — use the absolute path from any folder:
+
 ```bash
-sha256sum -c Mu-t1101.img.sha256
-stat -c %s Mu-t1101.img      # must be <= 67108864 (64 MiB)
+sha256sum /home/yutaka/t1101windows/T1101-woa/out/Mu-t1101.img
+stat -c %s /home/yutaka/t1101windows/T1101-woa/out/Mu-t1101.img
 ```
+
+It must be `<= 67108864` bytes (64 MiB) and match the SHA-256 published with
+the image.
 
 ## 3. Boot it from RAM
 
 ```bash
-fastboot boot Mu-t1101.img
+fastboot boot /home/yutaka/t1101windows/T1101-woa/out/Mu-t1101.img
 ```
 
 `fastboot boot` with Android boot header v3/v4 is provided by Morpheus
