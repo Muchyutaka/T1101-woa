@@ -15,8 +15,17 @@ source      = "SanCorePkg/Drivers/SanSmbiosDxe/SanSmbiosDxe.inf"
 enabled     = true
 description = "Publishes SAN I SMBIOS Type 0/1/2/3 from board.sancfg."
 
-# Stage 2 (enable only after Stage 1 SAN boot is verified on hardware):
-# read-only LUN 0..7 TUR/INQUIRY/READ CAPACITY10 probe reusing LK's active link.
+# GOP from LK's active scanout using the static live framebuffer PCDs.
+# The build script patches PixelsPerScanLine to the MTK 32-px aligned stride.
+[[module]]
+name        = "SimpleFbDxe"
+category    = "Display"
+kind        = "dxe_inf"
+source      = "MediaTekPkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf"
+enabled     = true
+description = "SimpleFb GOP over the LK framebuffer at 0xFE41A000, 1200x1920."
+
+# Stage 2 diagnostic app (manual shell use): read-only LUN 0..7 probe.
 [[module]]
 name        = "UfsProbe"
 category    = "Storage"
