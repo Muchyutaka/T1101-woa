@@ -859,26 +859,17 @@ MtkUfsPlatformCallback (
       }
 
       //
-      // LK normally hands us a live UniPro link (HCS.DP=1).  In that case
-      // keep it and skip both the device reset and DME_LINKSTARTUP; EDK2 only
-      // needs to program its own request lists.  Resetting a live link was
-      // observed to make Device Detection fail on T1101.
+      // EDK2 has just reset HCE, so its link state is gone and its request
+      // list base addresses must be reprogrammed.  Do NOT reset the UFS
+      // device here; T1101's LK already initialized it, and an SMC device
+      // reset made link detection fail.  Let EDK2 issue DME_LINKSTARTUP.
       //
-      Val = MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_HCS));
-      if ((Val & BIT0) != 0) {
-        if (mMtkUfsHcPlatformProtocolPtr != NULL) {
-          mMtkUfsHcPlatformProtocolPtr->SkipLinkStartup = TRUE;
-        }
-        DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: HCS.DP=1, preserving live LK link\n"));
-        return EFI_SUCCESS;
-      }
-
       if (mMtkUfsHcPlatformProtocolPtr != NULL) {
         mMtkUfsHcPlatformProtocolPtr->SkipLinkStartup = FALSE;
       }
 
-      // DP=0: reset the device, then let EDK2 issue DME_LINKSTARTUP.
-      MtkUfsDeviceReset ();
+      DEBUG ((DEBUG_WARN, "MtkUfsHciDxe: PreLinkStartup HCS=0x%08x, starting link\n",
+              MmioRead32 ((UINTN)(mUfsHcBase + REG_UFS_HCS))));
 
       MtkUfsDmeSet (DriverIntf, VS_UNIPROPOWERDOWNCONTROL, 0);
 
@@ -928,8 +919,8 @@ STATIC EDKII_UFS_HC_PLATFORM_PROTOCOL  mMtkUfsHcPlatformProtocol = {
   MtkUfsOverrideHcInfo,
   MtkUfsPlatformCallback,
   EdkiiUfsCardRefClkFreq26Mhz,
-  TRUE,  // Preserve active HCE; enable it only if it is off
-  FALSE  // Still issue DME_LINKSTARTUP after the device reset
+  FALSE, // Reset HCE so EDK2 owns the controller/list state
+  FALSE  // Issue DME_LINKSTARTUP after the HCE reset
 };
 
 STATIC
