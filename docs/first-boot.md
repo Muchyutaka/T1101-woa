@@ -51,19 +51,24 @@ While Main is active, ROM 2 must appear as `r2_*` (e.g. `r2_boot`,
 
 ## 2. Verify the image you downloaded
 
+Replace `/full/path/to/Mu-t1101.img` with the full location of the downloaded
+image on your PC (for example `~/Downloads/Mu-t1101.img`). **Do not `cd`** —
+just use its full path:
+
 ```bash
-sha256sum -c Mu-t1101.img.sha256
-stat -c %s Mu-t1101.img      # must be <= 67108864 (64 MiB)
+sha256sum /full/path/to/Mu-t1101.img
+stat -c %s /full/path/to/Mu-t1101.img      # must be <= 67108864 (64 MiB)
 ```
+
+It must match the SHA-256 published with the image.
 
 ## 3. Boot it from RAM
 
-```bash
-fastboot boot Mu-t1101.img
-```
+Use the full location of the file on your PC — no `cd`:
 
-No `cd` is required if you pass the full path to the image on your PC instead
-of changing folders.
+```bash
+fastboot boot /full/path/to/Mu-t1101.img
+```
 
 `fastboot boot` with Android boot header v3/v4 is provided by Morpheus
 ("Starts Android with that boot image from RAM, once. Nothing is flashed.").

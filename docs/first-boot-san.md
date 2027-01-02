@@ -2,9 +2,9 @@
 
 > Untested build. Only run this after the ROM 2 off-device backup described in
 > [first-boot.md](first-boot.md) exists. The device owner runs every tablet
-> command; no `cd` is needed — pass the full path to the image from any folder.
-> No `fastboot flash`, `fastboot erase`, `fastboot -w`, or `oem rom` write
-> command is used.
+> command; no `cd` is needed — use the full location of the image file on your
+> PC from any folder. No `fastboot flash`, `fastboot erase`, `fastboot -w`, or
+> `oem rom` write command is used.
 
 ## 1. Check the device and active ROM (do this first)
 
@@ -20,11 +20,13 @@ ROM 2 partitions are named `r2_*` and must never be written.
 ## 2. Verify the SAN image
 
 Download the `t1101-san-uefi-untested` artifact from GitHub Actions run
-`53240695246` on branch `san-uefi`, then verify its size and SHA-256:
+`53240695246` on branch `san-uefi`. Replace `/full/path/to/SAN-t1101.img`
+below with the actual location of the downloaded file on your PC (for example
+`~/Downloads/SAN-t1101.img`). **Do not `cd`** — just use its full path:
 
 ```bash
-sha256sum SAN-t1101.img
-stat -c %s SAN-t1101.img
+sha256sum /full/path/to/SAN-t1101.img
+stat -c %s /full/path/to/SAN-t1101.img
 ```
 
 Expected SHA-256 and size:
@@ -36,13 +38,14 @@ a9605154c9046e7afcc94c2d9758e00d3a4f191443ab381524e87ed9cd312a8a
 
 ## 3. Boot from RAM once
 
+Again, use the full location of the file on your PC — no `cd`:
+
 ```bash
-fastboot boot SAN-t1101.img
+fastboot boot /full/path/to/SAN-t1101.img
 ```
 
-No `cd` is required if you pass the full path to `SAN-t1101.img` on your PC
-instead of changing folders. If `fastboot boot` returns an error, stop and send
-the exact error. Do **not** substitute `fastboot flash`.
+If `fastboot boot` returns an error, stop and send the exact error. Do **not**
+substitute `fastboot flash`.
 
 What this Stage 1 image contains:
 
